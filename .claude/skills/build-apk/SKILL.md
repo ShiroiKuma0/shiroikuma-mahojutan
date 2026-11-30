@@ -103,22 +103,21 @@ project root (`Android/FlyingCarpet/keystore.properties`, **gitignored**), falli
 
 ```
 keyAlias=mahojutan
-keyPassword=mahojutan-shiroikuma
+keyPassword=<password>
 storeFile=/home/shiroikuma/.android-keystores/shiroikuma-mahojutan.jks
-storePassword=mahojutan-shiroikuma
+storePassword=<password>
 ```
+
+`<password>` stands for the signing password, which is **never written into a tracked file** — not
+here, not in a commit message. Its value is the one line of
+`~/.android-keystores/shiroikuma-mahojutan.pw` (mode 600) and is also kept in 白い熊's private record
+`android-keystores.org`.
 
 The keystore (`~/.android-keystores/shiroikuma-mahojutan.jks`, alias `mahojutan`) is stable so every
 rebuild installs as an upgrade over the previous `shiroikuma.mahojutan` install. It lives outside the
-repo and is never committed. To recreate it on a fresh machine:
-
-```bash
-/usr/lib/jvm/java-21-openjdk-amd64/bin/keytool -genkeypair -v \
-  -keystore ~/.android-keystores/shiroikuma-mahojutan.jks \
-  -alias mahojutan -keyalg RSA -keysize 2048 -validity 10000 \
-  -storetype PKCS12 -storepass mahojutan-shiroikuma -keypass mahojutan-shiroikuma \
-  -dname "CN=shiroikuma mahojutan, OU=personal, O=shiroikuma, L=, ST=, C=JP"
-```
+repo and is never committed. It **cannot be recreated** — a newly generated key would have a different
+certificate, and no build signed with it would install over the existing app. On a fresh machine,
+restore the `.jks` and the `.pw` file from backup.
 
 ## Coexistence
 
