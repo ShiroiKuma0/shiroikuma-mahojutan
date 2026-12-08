@@ -13,6 +13,36 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+098 — 2026-12-08
+
+Built on upstream release 10.0.6, like `+096`. Two builds were made on the way, `+097` and `+098`,
+each as an APK and a `.deb`; this release is the second. It pairs and transfers with `+096`.
+
+### 白い熊 魔法絨毯
+
+- **Section icons on both UI pages.** Every section heading now carries an icon at its left, and
+  every chip of the index the same icon in the same colour; the chips stay as wide as their icon
+  and label. On Android the icon sits in the heading's indent, so the words stay on the indentation
+  ladder and the underline stays as wide as the text.
+- **Seven section-icon colours, by what the section is**: yellow for the app and its settings,
+  green for controls you operate, light blue for words written and read, heavy blue for the frame
+  and its boxes, orange for what asks, offers or hands over, red for warnings and resets, and rose,
+  kept for a brief flash, used by none yet. In the default order no two neighbouring sections share
+  a colour.
+- **The seven are settable**, as a “Section icons” / “セクションのアイコン” group in the Icons
+  section, with their own reset.
+- **App language's globe is light blue** on both pages (it was the device cyan on the desktop and
+  had no heading icon on Android).
+- **Android: “Devices and sheets” now comes between Dialogs and Menus** in the default order, so
+  that the two orange sections are kept apart. An order you dragged is left as it is.
+- **New icons**: dialog, sheet, menu, window, lanes and a warning triangle on Android; close,
+  frame and key on the desktop.
+- Every new text is in Japanese as well.
+
+### Upstream Flying Carpet
+
+Nothing new: still release 10.0.6.
+
 ## 10.0.6+096 — 2026-12-08
 
 Built on upstream release 10.0.6, like `+094`. Two builds were made on the way, `+095` and `+096`,

@@ -28,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+096`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+098`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -206,7 +206,9 @@ something you can edit without touching code:
   have their swatches in a section of their own, and nothing in either app is pinned to a colour
   you cannot change.
 - **A chip for every section** — the page opens folded, with a row of chips on top: tap one to jump
-  to its section, hold one to drag the sections into the order you want.
+  to its section, hold one to drag the sections into the order you want. Every heading and every
+  chip carries the section's icon, coloured by what kind of section it is — seven settable colours,
+  from yellow for the app itself to red for warnings and resets.
 
 The page is laid out for scanning: a thin rule between top-level sections, a text-width underline
 under every heading, and a fixed indentation ladder from section to element to control — the same
