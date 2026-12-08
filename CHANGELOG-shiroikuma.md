@@ -13,24 +13,41 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
-## Unreleased
+## 10.0.6+096 — 2026-12-08
+
+Built on upstream release 10.0.6, like `+094`. Two builds were made on the way, `+095` and `+096`,
+each as an APK and a `.deb`; this release is the second. It pairs and transfers with `+094`.
 
 ### 白い熊 魔法絨毯
 
-- **Desktop: the paired devices and the Bluetooth switch sit beside the logo** (`+095`), under the
-  title, instead of below the whole header. The empty band of about 136 px above them is gone, and
-  that height goes to the log box — about eight lines instead of two during a transfer at the
-  default window size.
 - **Japanese, in both apps.** Every text of the Android app and of the desktop app — screens,
-  dialogs, notifications, the lines in the output box, the UI page — now exists in Japanese as well
-  as English. Each UI page opens with a new first section, “App language” / “アプリの言語”, whose
-  dialog offers 日本語 and English on top and “System default” below. On Android the choice applies
-  to this app only. On the desktop it also switches the language of the messages the transfer
-  engine writes.
-- **Versioning**: the Android version code is a plain number (`240096` for `+096`) instead of
-  `24 * 10000 + <counter>`; the counter restarts at `+000` on a new upstream release; one script,
-  `build-fork.sh`, builds both artefacts.
-- **This file** is renamed from `CHANGELOG.md` to `CHANGELOG-shiroikuma.md`.
+  dialogs, menus, notifications, the device sheet, the narrow-channel dialog and the speed check,
+  the lines in the output box, the UI page and the About text — now exists in Japanese as well as
+  English: 834 texts on Android, 520 in the desktop page, and the messages of the desktop's
+  transfer engine.
+- **A new first section on both UI pages, “App language” / “アプリの言語”.** Its one row,
+  “Language: ‹current›”, opens a dialog with 日本語 and English as two pills on top, each with its
+  flag, and “System default” in a framed box below. The choice applies at once and to this app
+  only; it travels in Export / Import. On Android it survives an update installed over the app.
+  On the desktop it also switches the language of the messages the transfer engine writes.
+- **Desktop: the paired devices and the Bluetooth switch sit beside the logo**, under the title,
+  instead of below the whole header (`+095`). The empty band of about 136 px above them is gone,
+  and that height goes to the log box — about eight lines instead of two during a transfer at the
+  default window size.
+- **The single-file check no longer reads the English wording.** The second progress row is hidden
+  for a transfer of one file by looking at the numbers only; before, “File 1 of 12” was taken for
+  “File 1 of 1” as well.
+- **Versioning.** The Android version code is a plain number that only ever rises (`240096` for
+  `+096`) instead of `24 × 10000 + <counter>`; the counter restarts at `+000` on a new upstream
+  release. One script, `build-fork.sh`, builds both artefacts with one version.
+- **The keystore password is out of the repository.** The build instructions no longer carry it;
+  the old value was retired and opens nothing.
+- **This file** is renamed from `CHANGELOG.md` to `CHANGELOG-shiroikuma.md`; the repository keeps no
+  local Claude Code skills or settings any more.
+
+### Upstream Flying Carpet 10.0.6
+
+Nothing new from upstream: the base is still `v10.0.6`.
 
 ## 10.0.6+094 — 2026-11-21
 

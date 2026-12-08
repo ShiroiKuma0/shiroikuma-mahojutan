@@ -16,7 +16,8 @@ support, a custom icon, a share-sheet target that accepts whole directories, and
 desktop build shipped as an
 amd64 `.deb` — plus a **5 GHz Wi-Fi Direct hotspot** that transfers three times faster than stock,
 Bluetooth password hand-off in Shared Network mode, a say-what-happens dialog when the other
-device already has a file, and a Bluetooth credential exchange that needs no pairing at all.
+device already has a file, a Bluetooth credential exchange that needs no pairing at all — and
+**both apps in Japanese as well as English**, switched in the app itself.
 
 Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.mahojutan`, dpkg package
 `shiroikuma-mahojutan`).
@@ -27,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+094`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+096`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -176,6 +177,15 @@ check** in a device's menu — and puts three figures side by side: how fast the
 **now**, what the two radio hops **allow**, and the **best** these two devices have ever done. One
 sentence under them says what they add up to: the link is the brake, the brake is elsewhere, or this
 is as fast as it gets.
+
+---
+
+## 🇯🇵 日本語 and English
+
+Both apps speak Japanese as well as English — every screen, dialog, menu, notification and line of
+the transfer log, on the phone and on the desktop. The UI page opens with **App language**: 日本語
+and English on top, with their flags, and *System default* below. The choice applies at once, to
+this app only, and travels in Export / Import.
 
 ---
 
@@ -454,17 +464,10 @@ stay scannable.
 
 ## 📦 Predictable builds
 
-Both artifacts are versioned `<upstream release>+<build number>`: the build number increases with
-every delivered build and normally resets on each upstream rebase, so no two builds share a filename
-and every install lands as a clean upgrade.
-
-The reset has one condition. Android's `versionCode` is derived as `<upstream's own versionCode> ×
-10000 + <build number>`, so a reset only stays monotonic while upstream's number climbs alongside the
-release. When a release leaves it untouched — as `10.0.4`, `10.0.5` and `10.0.6` all did, bumping
-the Apple apps, the desktop crates and the Linux CI but never the Android app — the counter
-**carries on instead of resetting**, since resetting would build a lower `versionCode` than
-the one already installed and Android would refuse the APK as a downgrade. Upgrades winning comes
-first; the tidy `+001` does not.
+Both artifacts are versioned `<upstream release>+<build number>`, with the same version on the APK
+and the `.deb`: the build number rises with every build and starts again at `+000` on a new upstream
+release, so no two builds share a filename. Android's version code is a separate plain number that
+only ever rises, so every install lands as a clean upgrade, whatever the counter does.
 
 ---
 
