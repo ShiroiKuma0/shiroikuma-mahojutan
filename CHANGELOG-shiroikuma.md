@@ -1,12 +1,30 @@
-# Changelog
+# Changelog of 白い熊 魔法絨毯
 
-All notable changes this fork makes on top of stock
-[Flying Carpet](https://github.com/spieglt/FlyingCarpet). Versions are
-`<upstream release>+<fork build number>`; the build number increases with every delivered build and
-normally resets on each upstream rebase — except where a reset would build a lower Android
-`versionCode` than the one already installed (see `10.0.4+060`). The Android and desktop artifacts
-share one counter — the same code always builds as the same `+N` on both, and since `+22` every
-delivered `+N` ships both artifacts as a pair.
+Every change this fork makes on top of stock
+[Flying Carpet](https://github.com/spieglt/FlyingCarpet), newest first. Upstream keeps no changelog
+file; its notes are its GitHub releases.
+
+Versions are `<upstream release>+<NNN>`, identical on the APK and the `.deb` — every build yields
+both. `NNN` is the build counter: it rises by one with every build and restarts at `+000` on a new
+upstream release. The Android version code is a separate plain number that only ever rises. Both
+are kept in `Android/FlyingCarpet/gradle.properties` and raised by `build-fork.sh`.
+
+From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our changes, then
+`### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
+the sections below keep the form they were written in.
+
+## Unreleased
+
+### 白い熊 魔法絨毯
+
+- **Desktop: the paired devices and the Bluetooth switch sit beside the logo** (`+095`), under the
+  title, instead of below the whole header. The empty band of about 136 px above them is gone, and
+  that height goes to the log box — about eight lines instead of two during a transfer at the
+  default window size.
+- **Versioning**: the Android version code is a plain number (`240096` for `+096`) instead of
+  `24 * 10000 + <counter>`; the counter restarts at `+000` on a new upstream release; one script,
+  `build-fork.sh`, builds both artefacts.
+- **This file** is renamed from `CHANGELOG.md` to `CHANGELOG-shiroikuma.md`.
 
 ## 10.0.6+094 — 2026-11-21
 
