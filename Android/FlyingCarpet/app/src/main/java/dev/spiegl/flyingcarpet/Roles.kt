@@ -39,6 +39,21 @@ enum class IconRole(val key: String) {
 }
 
 /**
+ * What kind of thing a section of the UI page is, and so which of the seven section-icon colours
+ * its heading icon and its index chip wear (black-yellow theme, “Section icons”). These are not
+ * the menu icon roles: the same hue means something else there.
+ */
+enum class SectionTint(val key: String) {
+    BASE("section.base"),
+    CONTROLS("section.controls"),
+    WORDS("section.words"),
+    FRAME("section.frame"),
+    REACH("section.reach"),
+    WARNING("section.warning"),
+    FLASH("section.flash"),
+}
+
+/**
  * One settable colour. [section] is the title of the UI page section its swatch row sits in.
  * The default is, in this order: the value of the role or older key it [inherits] from, a colour
  * [derived] in code from other roles, or its own [base].
@@ -71,12 +86,23 @@ object Roles {
     private val SHARE = 0xFFFF8000.toInt()
     private val BLOCK = 0xFFFF00FF.toInt()
 
+    // The seven section-icon colours, each with one meaning (black-yellow theme, “Section icons”).
+    // Yellow, the base, is the accent; the rest are kept apart for 白い熊's eyes — a heavy green,
+    // two neon blues far apart, no violet or magenta.
+    private val SECTION_CONTROLS = 0xFF00A550.toInt()
+    private val SECTION_WORDS = 0xFF00B0FF.toInt()
+    private val SECTION_FRAME = 0xFF0066FF.toInt()
+    private val SECTION_REACH = 0xFFFF8000.toInt()
+    private val SECTION_WARNING = 0xFFFF0000.toInt()
+    private val SECTION_FLASH = 0xFFFF3D7F.toInt()
+
     // ── Section titles of the UI page that hold role rows. ──────────────────────────────────
     const val S_DIALOGS = "Dialogs"
     const val S_MENUS = "Menus"
     const val S_SHEETS = "Devices and sheets"
     const val S_LANES = "Transfer lanes"
     const val S_ICONS = "Icons"
+    const val S_SECTION_ICONS = "Section icons"
     const val S_WARNINGS = "Warnings"
     const val S_PAGE = "This settings page"
 
@@ -178,6 +204,15 @@ object Roles {
         Role(IconRole.BLOCK.key, S_ICONS, "Blocks, refuses, leaves", I.BLOCK, BLOCK),
         Role(IconRole.DELETE.key, S_ICONS, "Deletes, forgets, resets", I.DELETE, DELETE, inherits = "warn.delete"),
 
+        // ── Section icons: coloured by what the section is (shown in the Icons section) ──
+        Role(SectionTint.BASE.key, S_SECTION_ICONS, "The app and its settings", I.INFO, ACCENT),
+        Role(SectionTint.CONTROLS.key, S_SECTION_ICONS, "Controls you operate", I.TOGGLE, SECTION_CONTROLS),
+        Role(SectionTint.WORDS.key, S_SECTION_ICONS, "Words, written and read", I.TEXT, SECTION_WORDS),
+        Role(SectionTint.FRAME.key, S_SECTION_ICONS, "The frame and its boxes", I.FRAME, SECTION_FRAME),
+        Role(SectionTint.REACH.key, S_SECTION_ICONS, "Asks, offers, hands over", I.EXPORT, SECTION_REACH),
+        Role(SectionTint.WARNING.key, S_SECTION_ICONS, "Warnings and resets", I.RESET, SECTION_WARNING),
+        Role(SectionTint.FLASH.key, S_SECTION_ICONS, "A brief flash", I.BOLT, SECTION_FLASH),
+
         // ── Warnings ──
         Role("warn.warning", S_WARNINGS, "Something is wrong", I.INFO, WARNING),
         Role("warn.delete", S_WARNINGS, "Deleting and resetting", I.DELETE, DELETE),
@@ -257,6 +292,8 @@ object Roles {
 
     /** The colour of an icon whose row does [role]. */
     fun icon(context: Context, role: IconRole): Int = color(context, role.key)
+
+    fun section(context: Context, tint: SectionTint): Int = color(context, tint.key)
 
     fun dimGold(context: Context): Int = color(context, "page.note.color")
 

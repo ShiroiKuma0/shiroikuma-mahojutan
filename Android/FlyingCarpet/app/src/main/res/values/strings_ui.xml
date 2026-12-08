@@ -141,6 +141,14 @@
     <string name="ui_r_icon_view">Views, opens, settings</string>
     <string name="ui_r_icon_block">Blocks, refuses, leaves</string>
     <string name="ui_r_icon_delete">Deletes, forgets, resets</string>
+    <string name="ui_r_section_icons">Section icons</string>
+    <string name="ui_r_sec_base">The app and its settings</string>
+    <string name="ui_r_sec_controls">Controls you operate</string>
+    <string name="ui_r_sec_words">Words, written and read</string>
+    <string name="ui_r_sec_frame">The frame and its boxes</string>
+    <string name="ui_r_sec_reach">Asks, offers, hands over</string>
+    <string name="ui_r_sec_warning">Warnings and resets</string>
+    <string name="ui_r_sec_flash">A brief flash</string>
     <string name="ui_r_warn_warning">Something is wrong</string>
     <string name="ui_r_warn_delete">Deleting and resetting</string>
     <string name="ui_r_warn_success">It worked</string>
@@ -173,6 +181,7 @@
     <string name="ui_s_sheets_note">The Devices sheet, the sheet a share opens, the device pills and the pairing code.</string>
     <string name="ui_s_lanes_note">The block each running paired transfer gets on the main screen.</string>
     <string name="ui_s_icons_note">An icon is coloured by what its row does, the same way in every menu, sheet and page.</string>
+    <string name="ui_s_section_icons_note">The icon of each section heading, and of its chip in the index, is coloured by what kind of thing the section is.</string>
     <string name="ui_s_warnings_note">The colours that carry a meaning of their own.</string>
     <string name="ui_s_done">Done</string>
     <string name="ui_s_build">Build %1$s</string>

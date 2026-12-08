@@ -141,6 +141,14 @@
     <string name="ui_r_icon_view">表示・開く・設定</string>
     <string name="ui_r_icon_block">拒否・遮断・離脱</string>
     <string name="ui_r_icon_delete">削除・登録解除・初期化</string>
+    <string name="ui_r_section_icons">セクションのアイコン</string>
+    <string name="ui_r_sec_base">アプリとその設定</string>
+    <string name="ui_r_sec_controls">操作するもの</string>
+    <string name="ui_r_sec_words">書く言葉・読む言葉</string>
+    <string name="ui_r_sec_frame">枠と箱</string>
+    <string name="ui_r_sec_reach">尋ねる・差し出す・渡す</string>
+    <string name="ui_r_sec_warning">警告とリセット</string>
+    <string name="ui_r_sec_flash">一瞬の表示</string>
     <string name="ui_r_warn_warning">問題がある</string>
     <string name="ui_r_warn_delete">削除と初期化</string>
     <string name="ui_r_warn_success">うまくいった</string>
@@ -173,6 +181,7 @@
     <string name="ui_s_sheets_note">端末のシート、共有で開くシート、端末ボタン、ペアリングコードです。</string>
     <string name="ui_s_lanes_note">ペアリングした端末との転送が動いている間、メイン画面に一件ずつ出る欄です。</string>
     <string name="ui_s_icons_note">アイコンの色は、その行がすることで決まります。どのメニュー・シート・画面でも同じです。</string>
+    <string name="ui_s_section_icons_note">各セクションの見出しのアイコンと、索引のチップのアイコンは、そのセクションの種類で色が決まります。</string>
     <string name="ui_s_warnings_note">それ自体が意味を持つ色です。</string>
     <string name="ui_s_done">完了</string>
     <string name="ui_s_build">ビルド %1$s</string>

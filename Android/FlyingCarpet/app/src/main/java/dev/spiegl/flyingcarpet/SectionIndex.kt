@@ -26,11 +26,14 @@ import kotlin.math.hypot
  * so both travel in the export.
  */
 object SectionIndex {
-    class Item(val key: String, val label: String)
+    /** A chip: its section's key and title, and the section's own icon in its section colour. */
+    class Item(val key: String, val label: String, val icon: Icons.Icon, val tint: Int)
 
     private const val GAP_DP = 6f
     private const val FRAME_DP = 1.25f
     private const val LIFTED_ALPHA = 0.3f
+    /** The chip's icon: 1.25 × its 12 sp label (black-yellow theme, “Row icons”). */
+    private const val ICON_DP = 15f
 
     /**
      * The stored order applied to [built]: stored keys first, as far as they still exist, then
@@ -53,7 +56,7 @@ object SectionIndex {
         val flow = Flow(context, (GAP_DP * density).toInt())
         flow.setPadding(0, (2 * density).toInt(), 0, (6 * density).toInt())
         for (item in items) {
-            val chip = chip(context, item.label, frame, ink, density)
+            val chip = chip(context, item, frame, ink, density)
             chip.tag = item.key
             chip.setOnClickListener { onJump(it.tag as String) }
             chip.setOnLongClickListener {
@@ -110,15 +113,18 @@ object SectionIndex {
         return best
     }
 
-    private fun chip(context: Context, label: String, frame: Int, ink: Int, density: Float) =
+    // As wide as its icon, its label and its padding — never a uniform width.
+    private fun chip(context: Context, item: Item, frame: Int, ink: Int, density: Float) =
         TextView(context).apply {
-            text = label
+            text = item.label
+            setCompoundDrawablesRelative(Icons.drawable(context, item.icon, item.tint, ICON_DP), null, null, null)
+            compoundDrawablePadding = (5 * density).toInt()
             setTextColor(ink)
             textSize = 12f
             setSingleLine()
             gravity = Gravity.CENTER
             setPadding(
-                (12 * density).toInt(),
+                (9 * density).toInt(),
                 (5 * density).toInt(),
                 (12 * density).toInt(),
                 (5 * density).toInt(),

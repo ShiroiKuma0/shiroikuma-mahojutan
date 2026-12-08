@@ -29,6 +29,14 @@ const MEANING_SHARE = '#ff8000';
 const MEANING_BLOCK = '#ff00ff';
 const MEANING_DELETE = '#ff0000';
 const MEANING_WARNING = '#ff5252';
+// The seven section-icon colours, each with one meaning (black-yellow theme, “Section icons”);
+// the base is the accent. Kept apart for 白い熊's eyes: a heavy green, two neon blues far apart.
+const SECTION_CONTROLS = '#00a550';
+const SECTION_WORDS = '#00b0ff';
+const SECTION_FRAME = '#0066ff';
+const SECTION_REACH = '#ff8000';
+const SECTION_WARNING = '#ff0000';
+const SECTION_FLASH = '#ff3d7f';
 
 // ── Shorthands for references ────────────────────────────────────────────────────────────────
 
@@ -152,6 +160,22 @@ const TABLE = [
     N_('Rows that hold something back.'), 'block', 'block'),
   role('role.icon.delete', '@role.delete', N_('Deletes, resets'),
     N_('Rows that remove something.'), 'trash', 'delete'),
+
+  // ── Section icons: coloured by what the section is (shown in the Icons section) ──
+  role('role.section.base', ACCENT, N_('The app and its settings'),
+    N_('Sections about what the app is, and how it is set.'), 'info', 'role.section.base'),
+  role('role.section.controls', SECTION_CONTROLS, N_('Controls you operate'),
+    N_('Sections about buttons and switches.'), 'switch', 'role.section.controls'),
+  role('role.section.words', SECTION_WORDS, N_('Words, written and read'),
+    N_('Sections about language, text and fields.'), 'text', 'role.section.words'),
+  role('role.section.frame', SECTION_FRAME, N_('The frame and its boxes'),
+    N_('Sections about the window, its bars and its boxes.'), 'frame', 'role.section.frame'),
+  role('role.section.reach', SECTION_REACH, N_('Asks, offers, hands over'),
+    N_('Sections about export, dialogs and menus.'), 'export', 'role.section.reach'),
+  role('role.section.warning', SECTION_WARNING, N_('Warnings and resets'),
+    N_('Sections that warn, cancel or reset.'), 'reset', 'role.section.warning'),
+  role('role.section.flash', SECTION_FLASH, N_('A brief flash'),
+    N_('Kept for a section that only flashes by; none uses it yet.'), 'bolt', 'role.section.flash'),
 
   // ── Warnings ──
   role('role.warning', MEANING_WARNING, N_('Warning'),

@@ -21,6 +21,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -87,7 +88,16 @@ class SettingsActivity : AppCompatActivity() {
     // ── Sections, folding, index ─────────────────────────────────────────────────────────────
 
     /** One top-level section: a stable key (what the stored order and fold state name), and its rows. */
-    private class PageSection(val key: String, val title: String, val build: (LinearLayout) -> Unit)
+    //
+    // Every section carries its icon and the section-icon colour of what it is (black-yellow
+    // theme, “Section icons”), here beside its title, so that heading and chip cannot drift apart.
+    private class PageSection(
+        val key: String,
+        val title: String,
+        val icon: Icons.Icon,
+        val tint: SectionTint,
+        val build: (LinearLayout) -> Unit,
+    )
 
     private lateinit var scroll: ScrollView
     private lateinit var indexHolder: LinearLayout
@@ -114,55 +124,82 @@ class SettingsActivity : AppCompatActivity() {
     private fun catalogKey(title: String) =
         catalogKeys[title] ?: title.lowercase().filter { it.isLetterOrDigit() }
 
+    // The icon and section-icon colour of each catalogue section, by its stable key. In the
+    // default order no two neighbouring sections share a colour (black-yellow theme, “No slabs”).
+    private val catalogLooks = mapOf(
+        "main" to (Icons.Icon.TOGGLE to SectionTint.CONTROLS),
+        "titleBar" to (Icons.Icon.WINDOW to SectionTint.FRAME),
+        "steps" to (Icons.Icon.LIST to SectionTint.WORDS),
+        "peerOs" to (Icons.Icon.DEVICE to SectionTint.CONTROLS),
+        // Cancelling throws a running transfer away; the button wears the delete red.
+        "cancel" to (Icons.Icon.CLOSE to SectionTint.WARNING),
+        "output" to (Icons.Icon.TEXT to SectionTint.WORDS),
+        "window" to (Icons.Icon.FRAME to SectionTint.FRAME),
+        "about" to (Icons.Icon.INFO to SectionTint.BASE),
+        "page" to (Icons.Icon.SLIDERS to SectionTint.BASE),
+    )
+
+    private fun catalogSection(area: Section): PageSection {
+        val key = catalogKey(area.title)
+        val (icon, tint) = catalogLooks[key] ?: (Icons.Icon.SLIDERS to SectionTint.BASE)
+        return PageSection(key, tr(area.title), icon, tint) { addCatalogSection(it, area) }
+    }
+
     /** Every section in its built order. The stored order is laid over this (SectionIndex.ordered). */
     private fun sections(): List<PageSection> {
         val list = mutableListOf<PageSection>()
         // The app's language first, in every app (black-yellow theme, “App language”); then
         // backup, as on the Kōjiki UI page; then this device among its devices.
-        list += PageSection(LANGUAGE_KEY, getString(R.string.ui_s_language)) { addLanguageSection(it) }
-        list += PageSection("export", getString(R.string.ui_s_export)) { addExportSection(it) }
-        list += PageSection("paired", getString(R.string.ui_s_paired)) { addPairedSection(it) }
+        list += PageSection(LANGUAGE_KEY, getString(R.string.ui_s_language), Icons.Icon.GLOBE, SectionTint.WORDS) {
+            addLanguageSection(it)
+        }
+        list += PageSection("export", getString(R.string.ui_s_export), Icons.Icon.EXPORT, SectionTint.REACH) {
+            addExportSection(it)
+        }
+        list += PageSection("paired", getString(R.string.ui_s_paired), Icons.Icon.LINK, SectionTint.BASE) {
+            addPairedSection(it)
+        }
         // One block per logical area of the main screen (UiCatalog.sections). The page's own
         // section comes after the role sections, so it is taken out here and added below.
         val (pageStyle, areas) = UiCatalog.sections.partition { it.pageStyle }
-        for (area in areas) {
-            list += PageSection(catalogKey(area.title), tr(area.title)) { addCatalogSection(it, area) }
-        }
+        for (area in areas) list += catalogSection(area)
         // What the catalogue never covered: one section per family of colour roles.
-        list += PageSection("dialogs", tr(Roles.S_DIALOGS)) {
+        // Sheets sit between Dialogs and Menus, so that the two orange sections are kept apart.
+        list += PageSection("dialogs", tr(Roles.S_DIALOGS), Icons.Icon.DIALOG, SectionTint.REACH) {
             addRoleSection(
                 it, Roles.S_DIALOGS,
                 getString(R.string.ui_s_dialogs_note),
             )
         }
-        list += PageSection("menus", tr(Roles.S_MENUS)) {
-            addRoleSection(
-                it, Roles.S_MENUS,
-                getString(R.string.ui_s_menus_note),
-            )
-        }
-        list += PageSection("sheets", tr(Roles.S_SHEETS)) {
+        list += PageSection("sheets", tr(Roles.S_SHEETS), Icons.Icon.SHEET, SectionTint.FRAME) {
             addRoleSection(
                 it, Roles.S_SHEETS,
                 getString(R.string.ui_s_sheets_note),
             )
         }
-        list += PageSection("lanes", tr(Roles.S_LANES)) {
+        list += PageSection("menus", tr(Roles.S_MENUS), Icons.Icon.MENU, SectionTint.REACH) {
+            addRoleSection(
+                it, Roles.S_MENUS,
+                getString(R.string.ui_s_menus_note),
+            )
+        }
+        list += PageSection("lanes", tr(Roles.S_LANES), Icons.Icon.LANES, SectionTint.FRAME) {
             addRoleSection(it, Roles.S_LANES, getString(R.string.ui_s_lanes_note))
         }
-        list += PageSection("icons", tr(Roles.S_ICONS)) {
+        list += PageSection("icons", tr(Roles.S_ICONS), Icons.Icon.PALETTE, SectionTint.BASE) {
             addRoleSection(
                 it, Roles.S_ICONS,
                 getString(R.string.ui_s_icons_note),
             )
+            addSectionIconGroup(it)
         }
-        list += PageSection("warnings", tr(Roles.S_WARNINGS)) {
+        list += PageSection("warnings", tr(Roles.S_WARNINGS), Icons.Icon.WARNING, SectionTint.WARNING) {
             addRoleSection(it, Roles.S_WARNINGS, getString(R.string.ui_s_warnings_note))
         }
-        for (area in pageStyle) {
-            list += PageSection(catalogKey(area.title), tr(area.title)) { addCatalogSection(it, area) }
+        for (area in pageStyle) list += catalogSection(area)
+        list += PageSection("maintenance", getString(R.string.ui_s_maintenance), Icons.Icon.RESET, SectionTint.WARNING) {
+            addMaintenanceSection(it)
         }
-        list += PageSection("maintenance", getString(R.string.ui_s_maintenance)) { addMaintenanceSection(it) }
         return list
     }
 
@@ -261,7 +298,9 @@ class SettingsActivity : AppCompatActivity() {
         indexHolder.addView(
             SectionIndex.build(
                 this,
-                orderedSections().map { SectionIndex.Item(it.key, it.title) },
+                orderedSections().map {
+                    SectionIndex.Item(it.key, it.title, it.icon, Roles.section(this, it.tint))
+                },
                 frame = Roles.color(this, "page.chip.frame"),
                 ink = Roles.color(this, "page.chip.text"),
                 onJump = { jumpToSection(it) },
@@ -315,9 +354,27 @@ class SettingsActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener { toggleSection(section) }
+            // The section's icon, in its section-icon colour, sits in the indent at the heading's
+            // left, so the heading's words stay on the ladder and its underline stays text-wide.
+            val iconPx = dp(SECTION_ICON_DP)
+            addView(
+                ImageView(this@SettingsActivity).apply {
+                    setImageDrawable(
+                        Icons.drawable(
+                            this@SettingsActivity, section.icon,
+                            Roles.section(this@SettingsActivity, section.tint), SECTION_ICON_DP.toFloat(),
+                        ),
+                    )
+                    // Lined up with the words, above the underline beneath them.
+                    setPadding(0, dp(8), 0, dp(5))
+                },
+                LinearLayout.LayoutParams(iconPx, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = sectionIndent - iconPx - dp(8)
+                },
+            )
             addView(
                 underlinedHeading(
-                    section.title, sizeSp = 20f, indentPx = sectionIndent, rulePx = dp(3),
+                    section.title, sizeSp = 20f, indentPx = dp(8), rulePx = dp(3),
                     kind = "page.section", ruleRole = "page.section.rule",
                 ),
             )
@@ -426,6 +483,17 @@ class SettingsActivity : AppCompatActivity() {
         val roles = Roles.inSection(sectionTitle)
         for (role in roles) addRoleRow(box, role)
         addResetButton(box, roles.map { it.key }, getString(R.string.ui_s_reset_these))
+        parent.addView(box)
+    }
+
+    /** The seven section-icon colours, as their own group inside the Icons section. */
+    private fun addSectionIconGroup(parent: LinearLayout) {
+        parent.addView(elementHeader(tr(Roles.S_SECTION_ICONS)))
+        parent.addView(sectionNote(getString(R.string.ui_s_section_icons_note)))
+        val box = sectionBox()
+        val roles = Roles.inSection(Roles.S_SECTION_ICONS)
+        for (role in roles) addRoleRow(box, role)
+        addResetButton(box, roles.map { it.key })
         parent.addView(box)
     }
 
@@ -1427,6 +1495,8 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         /** The App language section's key in the stored order. */
         private const val LANGUAGE_KEY = "language"
+        /** A section heading's icon: 1.25 × its 20 sp words (black-yellow theme, “Row icons”). */
+        private const val SECTION_ICON_DP = 25
 
         // Where the page was scrolled to when it last rebuilt itself; consumed by the next onCreate.
         private var restoreScrollY = 0

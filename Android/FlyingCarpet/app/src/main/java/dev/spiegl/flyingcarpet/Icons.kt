@@ -19,6 +19,7 @@ object Icons {
         EDIT, DELETE, COPY, EXPORT, IMPORT, ADD, CLOSE, CHECK, UP, RIGHT, SLIDERS, PALETTE, TEXT,
         SIZE, LIST, KEYBOARD, LOCK, DEVICE, INFO, RESET, EYE, BLOCK, TOGGLE, DIRECTORY, HISTORY,
         WIFI, BOLT, KEY, BATTERY, CAMERA, SEARCH, FILE, QR, FRAME, DIVIDER, LINK, BLUETOOTH, GLOBE,
+        DIALOG, SHEET, MENU, WINDOW, LANES, WARNING,
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Float = 20f): Drawable {
@@ -164,6 +165,25 @@ object Icons {
                     c.c(12f, 12f, 8.5f); c.arc(8f, 3.5f, 16f, 20.5f, 0f, 360f); c.l(3.5f, 12f, 20.5f, 12f)
                     c.l(5f, 7.5f, 19f, 7.5f); c.l(5f, 16.5f, 19f, 16.5f)
                 }
+                // The section icons of the UI page (black-yellow theme, “Section icons”).
+                // A dialog: a box with its title line and two buttons at the foot.
+                Icon.DIALOG -> {
+                    c.r(3.5f, 4.5f, 20.5f, 19.5f, 2.5f); c.l(7f, 9f, 17f, 9f)
+                    c.r(7f, 13.5f, 11.5f, 16.5f, 1.5f); c.r(12.5f, 13.5f, 17f, 16.5f, 1.5f)
+                }
+                // A sheet risen from the foot of a phone, with its handle.
+                Icon.SHEET -> { c.r(6f, 3f, 18f, 21f, 2.5f); c.poly(6f, 12f, 18f, 12f); c.l(10.5f, 14.5f, 13.5f, 14.5f) }
+                // A popup menu: a box of three rows.
+                Icon.MENU -> { c.r(5f, 3.5f, 19f, 20.5f, 2f); c.l(8f, 8f, 16f, 8f); c.l(8f, 12f, 16f, 12f); c.l(8f, 16f, 16f, 16f) }
+                // A window with its title bar.
+                Icon.WINDOW -> { c.r(3.5f, 4.5f, 20.5f, 19.5f, 2f); c.l(3.5f, 8.5f, 20.5f, 8.5f); c.dot(6.3f, 6.5f, 0.9f); c.dot(9f, 6.5f, 0.9f) }
+                // Two transfer lanes, each with its progress bar.
+                Icon.LANES -> {
+                    c.r(3.5f, 5f, 20.5f, 10.5f, 2.5f); c.r(3.5f, 13.5f, 20.5f, 19f, 2.5f)
+                    c.l(6f, 7.75f, 14f, 7.75f); c.l(6f, 16.25f, 10f, 16.25f)
+                }
+                // A warning triangle with its mark.
+                Icon.WARNING -> { c.poly(12f, 3.5f, 21f, 19.5f, 3f, 19.5f, close = true); c.l(12f, 9f, 12f, 14f); c.dot(12f, 16.8f, 1.1f) }
             }
         }
     }

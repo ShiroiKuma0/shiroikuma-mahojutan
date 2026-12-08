@@ -464,6 +464,11 @@ const SECTIONS = [
         roles: ['role.icon.connect', 'role.icon.message', 'role.icon.contact', 'role.icon.share',
           'role.icon.view', 'role.icon.block', 'role.icon.delete'],
       },
+      {
+        title: N_('Section icons'),
+        roles: ['role.section.base', 'role.section.controls', 'role.section.words', 'role.section.frame',
+          'role.section.reach', 'role.section.warning', 'role.section.flash'],
+      },
     ],
   },
   {
@@ -1564,7 +1569,7 @@ function languageSection() {
     id: 'language',
     title: t('App language'),
     icon: 'globe',
-    tint: 'contact',
+    tint: 'role.section.words',
     build(body) {
       const row = actionRow(t('Language: {0}', languageName(languageChoice())), '', {
         main: true, opens: true, icon: 'globe', tint: 'contact', onClick: () => openLanguageDialog(),
@@ -1575,11 +1580,43 @@ function languageSection() {
   };
 }
 
+/**
+ * The icon of every catalogue section and the section-icon colour of what it is (black-yellow
+ * theme, “Section icons”): base, controls, words, frame, reach, warning or flash — the roles
+ * role.section.* in roles.js. Heading and chip both read it, so they cannot drift apart. In the
+ * default order no two neighbouring sections share a colour.
+ */
+const SECTION_LOOKS = {
+  primary: ['drop', 'base'],
+  main: ['switch', 'controls'],
+  titlebar: ['window', 'frame'],
+  steps: ['lines', 'words'],
+  peer: ['device', 'controls'],
+  // Cancelling throws a running transfer away; the button wears the delete red.
+  cancel: ['close', 'warning'],
+  output: ['text', 'words'],
+  lanes: ['lanes', 'frame'],
+  devices: ['device', 'base'],
+  window: ['frame', 'frame'],
+  buttons: ['button', 'controls'],
+  dialogs: ['dialog', 'reach'],
+  password: ['key', 'words'],
+  about: ['info', 'base'],
+  fields: ['field', 'words'],
+  menus: ['menu', 'reach'],
+  icons: ['chips', 'base'],
+  qr: ['qr', 'frame'],
+  warnings: ['warning', 'warning'],
+  page: ['sliders', 'base'],
+};
+
 /** Every section of the page, in its default order: {id, title, note, icon, tint, build(body)}. */
 function pageSections() {
   const sections = [languageSection(), {
     id: 'export',
     title: t('Export / Import'),
+    icon: 'export',
+    tint: 'role.section.reach',
     note: t('Carry everything you set in this app to another device, or put it back.'),
     build(body) {
       // The section's one panel, so its pill is the main one: thick, bold, › because it opens.
@@ -1594,9 +1631,12 @@ function pageSections() {
   }];
 
   for (const section of SECTIONS) {
+    const [sectionIcon, sectionTint] = SECTION_LOOKS[section.id] || ['sliders', 'base'];
     sections.push({
       id: section.id,
       title: t(section.title),
+      icon: sectionIcon,
+      tint: `role.section.${sectionTint}`,
       note: section.note && t(section.note),
       build(body) {
         for (const surface of (section.surfaces || [])) buildSurface(surface, body);
@@ -1608,6 +1648,8 @@ function pageSections() {
   sections.push({
     id: 'maintenance',
     title: t('Maintenance'),
+    icon: 'reset',
+    tint: 'role.section.warning',
     note: t('Put things back the way they came.'),
     build(body) {
       const order = actionRow(t('Reset section order'),
