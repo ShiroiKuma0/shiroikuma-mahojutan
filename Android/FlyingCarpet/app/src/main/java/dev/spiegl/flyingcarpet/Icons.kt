@@ -18,7 +18,7 @@ object Icons {
     enum class Icon {
         EDIT, DELETE, COPY, EXPORT, IMPORT, ADD, CLOSE, CHECK, UP, RIGHT, SLIDERS, PALETTE, TEXT,
         SIZE, LIST, KEYBOARD, LOCK, DEVICE, INFO, RESET, EYE, BLOCK, TOGGLE, DIRECTORY, HISTORY,
-        WIFI, BOLT, KEY, BATTERY, CAMERA, SEARCH, FILE, QR, FRAME, DIVIDER, LINK, BLUETOOTH,
+        WIFI, BOLT, KEY, BATTERY, CAMERA, SEARCH, FILE, QR, FRAME, DIVIDER, LINK, BLUETOOTH, GLOBE,
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Float = 20f): Drawable {
@@ -158,6 +158,12 @@ object Icons {
                 Icon.DIVIDER -> { c.l(4f, 12f, 20f, 12f); c.dot(12f, 6.5f, 1.2f); c.dot(12f, 17.5f, 1.2f) }
                 Icon.LINK -> { c.r(3f, 9f, 13f, 15f, 3f); c.r(11f, 9f, 21f, 15f, 3f) }
                 Icon.BLUETOOTH -> c.poly(7f, 8f, 17f, 16.5f, 12f, 20.5f, 12f, 3.5f, 17f, 7.5f, 7f, 16f)
+                // A globe: the outline, one meridian and the equator with two parallels — the
+                // App language section (black-yellow theme, “App language”).
+                Icon.GLOBE -> {
+                    c.c(12f, 12f, 8.5f); c.arc(8f, 3.5f, 16f, 20.5f, 0f, 360f); c.l(3.5f, 12f, 20.5f, 12f)
+                    c.l(5f, 7.5f, 19f, 7.5f); c.l(5f, 16.5f, 19f, 16.5f)
+                }
             }
         }
     }

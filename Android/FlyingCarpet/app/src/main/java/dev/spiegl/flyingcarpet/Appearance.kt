@@ -403,7 +403,7 @@ object Appearance {
         output?.setHintTextColor(s.colorOrNull("output.hintColor") ?: Defaults.YELLOW)
         applyOutputBox(activity, s)
 
-        // Start button: dynamic text (Select Files / Select Folder) + theming + background/border.
+        // Start button: dynamic text (Select Files / Select directory) + theming + background/border.
         applyStartButton(activity, s)
         applyLastFolderButton(activity, s)
         // Both send buttons and the remembered-directory button share one dress, so the row reads

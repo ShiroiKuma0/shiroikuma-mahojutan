@@ -5,12 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// The speed check's arithmetic (LinkDoctor.kt), against what was measured on 2026-11-21.
+// The speed check's arithmetic (LinkDoctor.kt), against what was measured on 2026-11-21. The
+// verdicts are compared as their string resources: the words are translated (strings_pairing.xml).
 class SpeedCheckUnitTest {
 
     private fun within(range: SpeedRange, vararg measured: Double) {
         for (m in measured) {
-            assertTrue("$m outside $range", m >= range.low * 0.95 && m <= range.high * 1.05)
+            assertTrue("$m outside ${range.low}–${range.high}", m >= range.low * 0.95 && m <= range.high * 1.05)
         }
     }
 
@@ -29,36 +30,32 @@ class SpeedCheckUnitTest {
 
     @Test
     fun thatAfternoonReadsAsTheLinkBeingTheBrake() {
-        val verdict = speedVerdict(13.4, linkAllows(1225.0, 172.0), 31.7, "sktx")
-        assertEquals("The Wi-Fi link is the brake. Reconnecting sktx’s Wi-Fi may help.", verdict)
+        assertEquals(R.string.pair_verdict_brake, speedVerdictRes(13.4, linkAllows(1225.0, 172.0), 31.7))
     }
 
     @Test
     fun afterTheReconnectItIsAsFastAsEver() {
-        assertEquals(
-            "This is as fast as these two have gone.",
-            speedVerdict(31.0, linkAllows(1225.0, 700.0), 31.7, "sktx"),
-        )
+        assertEquals(R.string.pair_verdict_fastest, speedVerdictRes(31.0, linkAllows(1225.0, 700.0), 31.7))
     }
 
     @Test
     fun aTransferFarBelowItsLinkPointsElsewhere() {
-        assertTrue(speedVerdict(5.0, linkAllows(1225.0, 865.0), 31.7, "sktx").startsWith("The link could carry more."))
+        assertEquals(R.string.pair_verdict_elsewhere, speedVerdictRes(5.0, linkAllows(1225.0, 865.0), 31.7))
     }
 
     @Test
     fun aTransferOutrunningItsReadingIsNotJudgedByIt() {
-        assertTrue(speedVerdict(35.0, linkAllows(1225.0, 172.0), 36.0, "sktx").contains("the reading is stale"))
+        assertEquals(R.string.pair_verdict_stale, speedVerdictRes(35.0, linkAllows(1225.0, 172.0), 36.0))
     }
 
     @Test
     fun withNothingToCompareItSaysSo() {
-        assertEquals("No earlier transfer to compare with.", speedVerdict(20.0, linkAllows(1225.0, 700.0), null, "sktx"))
+        assertEquals(R.string.pair_verdict_nothing_to_compare, speedVerdictRes(20.0, linkAllows(1225.0, 700.0), null))
     }
 
     @Test
     fun anIdleLinkIsJudgedAgainstTheBestToo() {
-        assertTrue(speedVerdict(null, linkAllows(1225.0, 172.0), 31.7, "sktx").startsWith("The Wi-Fi link is slower"))
-        assertEquals("The link is about as good as it has been.", speedVerdict(null, linkAllows(1225.0, 865.0), 31.7, "sktx"))
+        assertEquals(R.string.pair_verdict_slower, speedVerdictRes(null, linkAllows(1225.0, 172.0), 31.7))
+        assertEquals(R.string.pair_verdict_as_good, speedVerdictRes(null, linkAllows(1225.0, 865.0), 31.7))
     }
 }

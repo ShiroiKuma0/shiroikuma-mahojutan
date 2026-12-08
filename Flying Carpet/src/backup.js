@@ -13,6 +13,8 @@
 // Rust cannot read localStorage, so the engine lives here and calls the four file-access commands in
 // src-tauri/src/main.rs (read / write / list / restart), passing payloads base64-encoded.
 
+import { t, N_ } from './i18n.js';
+
 const { core } = window.__TAURI__;
 
 export const BACKUP_FORMAT = 'mahojutan-backup';
@@ -39,10 +41,10 @@ const FONT_FILES_KEY = '__fontFiles';
 export const CATEGORIES = [
   // Every colour role that is not the UI page's own (dialogs, menus, lists, lanes, icons, …)
   // is stored beside the main window's settings and travels with them.
-  { id: 'appearance', label: 'Appearance — main window, dialogs, menus and every colour role' },
+  { id: 'appearance', label: N_('Appearance — main window, dialogs, menus and every colour role') },
   // The page's look, and the order and fold state of its sections.
-  { id: 'page', label: 'Appearance — this UI page, its section order and folding' },
-  { id: 'fonts', label: 'Imported fonts' },
+  { id: 'page', label: N_('Appearance — this UI page, its section order and folding') },
+  { id: 'fonts', label: N_('Imported fonts') },
 ];
 
 // ── Device-local settings ─────────────────────────────────────────────────────────────────────
@@ -219,13 +221,13 @@ function zipRead(bytes) {
   for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 0xFFFF; i--) {
     if (view.getUint32(i, true) === 0x06054B50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('not a .zip file');
+  if (eocd < 0) throw new Error(t('not a .zip file'));
 
   const count = view.getUint16(eocd + 10, true);
   let at = view.getUint32(eocd + 16, true);
   const files = {};
   for (let i = 0; i < count; i++) {
-    if (view.getUint32(at, true) !== 0x02014B50) throw new Error('damaged central directory');
+    if (view.getUint32(at, true) !== 0x02014B50) throw new Error(t('damaged central directory'));
     const method = view.getUint16(at + 10, true);
     const size = view.getUint32(at + 24, true);
     const nameLen = view.getUint16(at + 28, true);
@@ -233,7 +235,7 @@ function zipRead(bytes) {
     const commentLen = view.getUint16(at + 32, true);
     const localAt = view.getUint32(at + 42, true);
     const name = fromUtf8(bytes.subarray(at + 46, at + 46 + nameLen));
-    if (method !== 0) throw new Error(`unsupported compression in "${name}"`);
+    if (method !== 0) throw new Error(t('unsupported compression in “{0}”', name));
     const localNameLen = view.getUint16(localAt + 26, true);
     const localExtraLen = view.getUint16(localAt + 28, true);
     const dataAt = localAt + 30 + localNameLen + localExtraLen;
@@ -278,7 +280,7 @@ function dumpPrefs(keep) {
 /** data:font/ttf;base64,AAAA… → {mime, bytes} */
 function splitDataUrl(url) {
   const comma = url.indexOf(',');
-  if (comma < 0) throw new Error('malformed font data');
+  if (comma < 0) throw new Error(t('malformed font data'));
   const head = url.slice(5, comma);                 // strip "data:"
   const mime = head.replace(/;base64$/, '') || 'application/octet-stream';
   return { mime, bytes: base64ToBytes(url.slice(comma + 1)) };
@@ -308,7 +310,7 @@ function fontEntries() {
  */
 export async function runExport(cats, appVersion) {
   const dir = exportDir();
-  if (!dir) throw new Error('no backup directory set');
+  if (!dir) throw new Error(t('no backup directory set'));
 
   const entries = [];
   const lines = [];
@@ -320,12 +322,12 @@ export async function runExport(cats, appVersion) {
       const keep = cat.id === 'page' ? isPageKey : isAppearanceKey;
       const dump = dumpPrefs(keep);
       entries.push({ name: `${cat.id}.json`, bytes: utf8(JSON.stringify(dump.json)) });
-      lines.push(`${cat.label}: ${dump.count}`);
+      lines.push(`${t(cat.label)}: ${dump.count}`);
     } else {
       const fonts = fontEntries();
       entries.push(...fonts.entries);
       entries.push({ name: 'fonts.json', bytes: utf8(JSON.stringify({ files: fonts.index })) });
-      lines.push(`${cat.label}: ${fonts.index.length}`);
+      lines.push(`${t(cat.label)}: ${fonts.index.length}`);
     }
     included.push(cat.id);
   }
@@ -363,7 +365,7 @@ export async function runImport(path, cats) {
   }
   const platform = manifest && manifest.platform ? manifest.platform : '';
   if (platform && platform !== PLATFORM) {
-    throw new Error(`this backup was written by the ${platform} app, not the desktop one`);
+    throw new Error(t('this backup was written by the {0} app, not the desktop one', platform));
   }
 
   const store = readStore();
@@ -377,7 +379,7 @@ export async function runImport(path, cats) {
       const prefs = (JSON.parse(fromUtf8(payload)) || {}).prefs || {};
       let n = 0;
       for (const key of Object.keys(prefs)) { store[key] = prefs[key]; n++; }   // merge, never wipe
-      lines.push(`${cat.label}: ${n}`);
+      lines.push(`${t(cat.label)}: ${n}`);
     } else {
       const index = files['fonts.json']
         ? (JSON.parse(fromUtf8(files['fonts.json'])) || {}).files || []
@@ -392,7 +394,7 @@ export async function runImport(path, cats) {
         n++;
       }
       store[FONT_FILES_KEY] = fonts;
-      lines.push(`${cat.label}: ${n}`);
+      lines.push(`${t(cat.label)}: ${n}`);
     }
   }
 

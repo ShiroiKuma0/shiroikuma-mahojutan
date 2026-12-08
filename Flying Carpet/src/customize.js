@@ -20,6 +20,10 @@
 import * as Backup from './backup.js';
 import { ROLE_KEYS, TOGGLE_KEYS, roleInfo, resolveRole, cssVar } from './roles.js';
 import { icon } from './icons.js';
+import {
+  t, N_, LANGUAGE_KEY, LANGUAGES, languageChoice, language, locale, setLanguageChoice, applyStatic, tellBackend,
+  onLanguageChange,
+} from './i18n.js';
 
 export { icon };
 
@@ -105,7 +109,7 @@ const Settings = {
   },
 
   familyValues() { return FONT_VALUES.concat(Object.keys(this.fontFiles()).map((n) => 'ext:' + n)); },
-  familyLabels() { return FONT_LABELS.concat(Object.keys(this.fontFiles())); },
+  familyLabels() { return FONT_LABELS.map((label) => t(label)).concat(Object.keys(this.fontFiles())); },
 };
 
 // System font families offered for every text surface.
@@ -115,13 +119,13 @@ const FONT_VALUES = [
   'Noto Sans CJK JP', 'Noto Serif CJK JP',
 ];
 const FONT_LABELS = [
-  '(Default)', 'System UI', 'Sans Serif', 'Serif', 'Monospace', 'Cursive', 'Fantasy',
+  N_('(Default)'), N_('System UI'), N_('Sans Serif'), N_('Serif'), N_('Monospace'), N_('Cursive'), N_('Fantasy'),
   'Arial', 'Helvetica', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New',
   'Noto Sans CJK JP', 'Noto Serif CJK JP',
 ];
 
 const STYLE_VALUES = [-1, 0, 1, 2, 3];
-const STYLE_LABELS = ['(Default)', 'Normal', 'Bold', 'Italic', 'Bold Italic'];
+const STYLE_LABELS = [N_('(Default)'), N_('Normal'), N_('Bold'), N_('Italic'), N_('Bold Italic')];
 
 function registerFonts() {
   const files = Settings.fontFiles();
@@ -176,18 +180,18 @@ function dimField(key, label, max, def) { return { key, label, max: max || 16, d
 function toggleSurface(key, title) {
   return {
     key, title,
-    labels: [labelField(key + '.text', 'Button text')],
+    labels: [labelField(key + '.text', N_('Button text'))],
     hasTextColor: false,
     extraColors: [
-      colorField(key + '.unselFill', 'Background (unselected)'),
-      colorField(key + '.selFill', 'Background (selected)'),
-      colorField(key + '.unselText', 'Text (unselected)'),
-      colorField(key + '.selText', 'Text (selected)'),
-      colorField(key + '.stroke', 'Border colour'),
+      colorField(key + '.unselFill', N_('Background (unselected)')),
+      colorField(key + '.selFill', N_('Background (selected)')),
+      colorField(key + '.unselText', N_('Text (unselected)')),
+      colorField(key + '.selText', N_('Text (selected)')),
+      colorField(key + '.stroke', N_('Border colour')),
     ],
     extraDims: [
-      dimField(key + '.strokeWidth', 'Border width (unselected)', 16, PILL_REGULAR),
-      dimField(key + '.cornerRadius', 'Corner radius', 60, PILL_RADIUS),
+      dimField(key + '.strokeWidth', N_('Border width (unselected)'), 16, PILL_REGULAR),
+      dimField(key + '.cornerRadius', N_('Corner radius'), 60, PILL_RADIUS),
     ],
   };
 }
@@ -199,264 +203,264 @@ function textSurface(key, title, labels, extra) {
 const SECTIONS = [
   {
     id: 'primary',
-    title: 'Primary colours',
-    note: 'The two colours everything starts from, and the few derived from them. Whatever has no colour of its own set follows these.',
+    title: N_('Primary colours'),
+    note: N_('The two colours everything starts from, and the few derived from them. Whatever has no colour of its own set follows these.'),
     colorGroups: [
-      { title: 'Primaries', roles: ['role.accent', 'role.ground', 'role.text'] },
-      { title: 'Derived', roles: ['role.dimGold', 'role.divider', 'role.focus'] },
+      { title: N_('Primaries'), roles: ['role.accent', 'role.ground', 'role.text'] },
+      { title: N_('Derived'), roles: ['role.dimGold', 'role.divider', 'role.focus'] },
     ],
   },
   {
     id: 'main',
-    title: 'Main page',
-    note: 'The controls you reach for first — the Send, Receive, and Select Files buttons and the Bluetooth switch. Each button’s colours and borders are set right here.',
+    title: N_('Main page'),
+    note: N_('The controls you reach for first — the Send, Receive, and Select Files buttons and the Bluetooth switch. Each button’s colours and borders are set right here.'),
     surfaces: [
-      toggleSurface('send', '“Send” button'),
-      toggleSurface('receive', '“Receive” button'),
-      toggleSurface('hotspot', '“Hotspot” button'),
-      toggleSurface('sharedNetwork', '“Shared Network” button'),
-      textSurface('start', 'Send / receive buttons', [
-        labelField('start.filesText', '“Files to send” text'),
-        labelField('start.dirText', '“Directory to send” text'),
+      toggleSurface('send', N_('“Send” button')),
+      toggleSurface('receive', N_('“Receive” button')),
+      toggleSurface('hotspot', N_('“Hotspot” button')),
+      toggleSurface('sharedNetwork', N_('“Shared Network” button')),
+      textSurface('start', N_('Send / receive buttons'), [
+        labelField('start.filesText', N_('“Files to send” text')),
+        labelField('start.dirText', N_('“Directory to send” text')),
         // The key is stored under this name on 白い熊's machine and is kept as it is.
-        labelField('start.folderText', '“Select directory” text (receive mode)'),
+        labelField('start.folderText', N_('“Select directory” text (receive mode)')),
       ], {
         extraColors: [
-          colorField('start.fill', 'Background'),
-          colorField('start.stroke', 'Border colour'),
+          colorField('start.fill', N_('Background')),
+          colorField('start.stroke', N_('Border colour')),
         ],
         extraDims: [
-          dimField('start.strokeWidth', 'Border width', 16, PILL_MAIN),
-          dimField('start.cornerRadius', 'Corner radius', 60, PILL_RADIUS),
+          dimField('start.strokeWidth', N_('Border width'), 16, PILL_MAIN),
+          dimField('start.cornerRadius', N_('Corner radius'), 60, PILL_RADIUS),
         ],
       }),
-      textSurface('bluetooth', '“Use Bluetooth” label', [labelField('bluetooth.text', 'Label text')]),
-      textSurface('bluetoothHint', 'Line under the Bluetooth switch', []),
+      textSurface('bluetooth', N_('“Use Bluetooth” label'), [labelField('bluetooth.text', N_('Label text'))]),
+      textSurface('bluetoothHint', N_('Line under the Bluetooth switch'), []),
     ],
     colorGroups: [
       // An outline with a dot, so one colour for each state is all there is to set. Every switch
       // in the app — this one, and the ones in menus and lists — follows these two.
       {
-        title: 'Switches',
+        title: N_('Switches'),
         colors: [
-          colorField('switch.on', 'On'),
-          colorField('switch.off', 'Off'),
+          colorField('switch.on', N_('On')),
+          colorField('switch.off', N_('Off')),
         ],
       },
     ],
   },
   {
     id: 'titlebar',
-    title: 'Title bar',
+    title: N_('Title bar'),
     surfaces: [
-      textSurface('title', 'Title', [labelField('title.text', 'Title text')]),
-      textSurface('version', 'Version label', [labelField('version.text', 'Label text')]),
-      textSurface('about', '“About” button', [labelField('about.text', 'Button text')]),
-      textSurface('devicesButton', '“Devices” button', [labelField('devicesButton.text', 'Button text')]),
-      textSurface('uiButton', '“白い熊 魔法絨毯 UI” button', [labelField('uiButton.text', 'Button text')], {
+      textSurface('title', N_('Title'), [labelField('title.text', N_('Title text'))]),
+      textSurface('version', N_('Version label'), [labelField('version.text', N_('Label text'))]),
+      textSurface('about', N_('“About” button'), [labelField('about.text', N_('Button text'))]),
+      textSurface('devicesButton', N_('“Devices” button'), [labelField('devicesButton.text', N_('Button text'))]),
+      textSurface('uiButton', N_('“白い熊 魔法絨毯 UI” button'), [labelField('uiButton.text', N_('Button text'))], {
         extraColors: [
-          colorField('uiButton.bg', 'Background'),
-          colorField('uiButton.stroke', 'Border colour'),
+          colorField('uiButton.bg', N_('Background')),
+          colorField('uiButton.stroke', N_('Border colour')),
         ],
         extraDims: [
-          dimField('uiButton.strokeWidth', 'Border width', 16, PILL_REGULAR),
-          dimField('uiButton.cornerRadius', 'Corner radius', 60, PILL_RADIUS),
+          dimField('uiButton.strokeWidth', N_('Border width'), 16, PILL_REGULAR),
+          dimField('uiButton.cornerRadius', N_('Corner radius'), 60, PILL_RADIUS),
         ],
       }),
     ],
     colorGroups: [
-      { title: 'App logo / picture', colors: [colorField('logo.tint', 'Tint')] },
+      { title: N_('App logo / picture'), colors: [colorField('logo.tint', N_('Tint'))] },
     ],
   },
   {
     id: 'steps',
-    title: 'Step instructions',
+    title: N_('Step instructions'),
     surfaces: [
-      textSurface('modeInstruction', 'Step 1 instruction', [labelField('modeInstruction.text', 'Instruction text')]),
-      textSurface('connectionInstruction', 'Connection-type instruction', [labelField('connectionInstruction.text', 'Instruction text')]),
-      textSurface('peerInstruction', 'Step 2 instruction', [labelField('peerInstruction.text', 'Instruction text')]),
+      textSurface('modeInstruction', N_('Step 1 instruction'), [labelField('modeInstruction.text', N_('Instruction text'))]),
+      textSurface('connectionInstruction', N_('Connection-type instruction'), [labelField('connectionInstruction.text', N_('Instruction text'))]),
+      textSurface('peerInstruction', N_('Step 2 instruction'), [labelField('peerInstruction.text', N_('Instruction text'))]),
     ],
   },
   {
     id: 'peer',
-    title: 'Peer OS buttons',
+    title: N_('Peer OS buttons'),
     surfaces: [
-      toggleSurface('androidOs', '“Android” button'),
-      toggleSurface('iosOs', '“iOS” button'),
-      toggleSurface('linuxOs', '“Linux” button'),
-      toggleSurface('macOs', '“macOS” button'),
-      toggleSurface('windowsOs', '“Windows” button'),
+      toggleSurface('androidOs', N_('“Android” button')),
+      toggleSurface('iosOs', N_('“iOS” button')),
+      toggleSurface('linuxOs', N_('“Linux” button')),
+      toggleSurface('macOs', N_('“macOS” button')),
+      toggleSurface('windowsOs', N_('“Windows” button')),
     ],
   },
   {
     id: 'cancel',
-    title: 'Cancel button',
+    title: N_('Cancel button'),
     surfaces: [
-      textSurface('cancel', 'Cancel button', [labelField('cancel.text', 'Button text')], {
+      textSurface('cancel', N_('Cancel button'), [labelField('cancel.text', N_('Button text'))], {
         extraColors: [
-          colorField('cancel.fill', 'Background'),
-          colorField('cancel.stroke', 'Border colour'),
+          colorField('cancel.fill', N_('Background')),
+          colorField('cancel.stroke', N_('Border colour')),
         ],
         extraDims: [
-          dimField('cancel.strokeWidth', 'Border width', 16, PILL_REGULAR),
-          dimField('cancel.cornerRadius', 'Corner radius', 60, PILL_RADIUS),
+          dimField('cancel.strokeWidth', N_('Border width'), 16, PILL_REGULAR),
+          dimField('cancel.cornerRadius', N_('Corner radius'), 60, PILL_RADIUS),
         ],
       }),
     ],
   },
   {
     id: 'output',
-    title: 'Transfer output',
-    note: 'The log box at the bottom that shows status messages, and the bars of a transfer.',
+    title: N_('Transfer output'),
+    note: N_('The log box at the bottom that shows status messages, and the bars of a transfer.'),
     surfaces: [
-      textSurface('output', 'Output log text', [labelField('output.hint', 'Welcome text')], {
+      textSurface('output', N_('Output log text'), [labelField('output.hint', N_('Welcome text'))], {
         extraColors: [
-          colorField('output.bg', 'Box background'),
-          colorField('output.stroke', 'Box border colour'),
+          colorField('output.bg', N_('Box background')),
+          colorField('output.stroke', N_('Box border colour')),
         ],
         extraDims: [
-          dimField('output.strokeWidth', 'Box border width', 16, BORDER_WIDTH),
-          dimField('output.cornerRadius', 'Box corner radius', 60, CORNER_RADIUS),
+          dimField('output.strokeWidth', N_('Box border width'), 16, BORDER_WIDTH),
+          dimField('output.cornerRadius', N_('Box corner radius'), 60, CORNER_RADIUS),
         ],
       }),
     ],
     colorGroups: [
       {
-        title: 'Progress bar',
-        colors: [colorField('progress.color', 'Bar colour')],
-        dims: [dimField('progress.height', 'Bar thickness', 60, 15)],
+        title: N_('Progress bar'),
+        colors: [colorField('progress.color', N_('Bar colour'))],
+        dims: [dimField('progress.height', N_('Bar thickness'), 60, 15)],
         roles: ['role.progress.ground', 'role.progress.frame', 'role.progress.text'],
       },
     ],
   },
   {
     id: 'lanes',
-    title: 'Transfer lanes',
-    note: 'The blocks of paired transfers running side by side, one per device. Until set here, their bars follow the progress bar of “Transfer output”.',
+    title: N_('Transfer lanes'),
+    note: N_('The blocks of paired transfers running side by side, one per device. Until set here, their bars follow the progress bar of “Transfer output”.'),
     colorGroups: [
-      { title: 'Lane', roles: ['role.lane.frame', 'role.lane.ground', 'role.lane.title', 'role.lane.status', 'role.lane.details'] },
-      { title: 'Lane bars', roles: ['role.lane.bar', 'role.lane.barGround', 'role.lane.barFrame'] },
+      { title: N_('Lane'), roles: ['role.lane.frame', 'role.lane.ground', 'role.lane.title', 'role.lane.status', 'role.lane.details'] },
+      { title: N_('Lane bars'), roles: ['role.lane.bar', 'role.lane.barGround', 'role.lane.barFrame'] },
     ],
   },
   {
     id: 'devices',
-    title: 'Devices and panels',
-    note: 'The paired devices on the main page, the Devices panel, and every list the app shows.',
+    title: N_('Devices and panels'),
+    note: N_('The paired devices on the main page, the Devices panel, and every list the app shows.'),
     colorGroups: [
-      { title: 'Device pills on the main page', roles: ['role.strip.text', 'role.strip.frame', 'role.strip.ground'] },
-      { title: 'Lists', roles: ['role.list.primary', 'role.list.secondary', 'role.list.pill', 'role.list.divider'] },
-      { title: 'Device state', roles: ['role.list.online', 'role.list.offline'] },
-      { title: 'Panels', roles: ['role.panel.heading', 'role.panel.status'] },
+      { title: N_('Device pills on the main page'), roles: ['role.strip.text', 'role.strip.frame', 'role.strip.ground'] },
+      { title: N_('Lists'), roles: ['role.list.primary', 'role.list.secondary', 'role.list.pill', 'role.list.divider'] },
+      { title: N_('Device state'), roles: ['role.list.online', 'role.list.offline'] },
+      { title: N_('Panels'), roles: ['role.panel.heading', 'role.panel.status'] },
     ],
   },
   {
     id: 'window',
-    title: 'Window',
+    title: N_('Window'),
     colorGroups: [
-      { title: 'Window', colors: [colorField('window.bg', 'Background')] },
-      { title: 'Scrollbars', roles: ['role.scrollbar.thumb', 'role.scrollbar.track'] },
+      { title: N_('Window'), colors: [colorField('window.bg', N_('Background'))] },
+      { title: N_('Scrollbars'), roles: ['role.scrollbar.thumb', 'role.scrollbar.track'] },
     ],
   },
   {
     id: 'buttons',
-    title: 'Buttons',
-    note: 'Every button is an outlined pill. These are the colours of the ones that have none of their own; the buttons of the main page are set in their own sections.',
+    title: N_('Buttons'),
+    note: N_('Every button is an outlined pill. These are the colours of the ones that have none of their own; the buttons of the main page are set in their own sections.'),
     colorGroups: [
-      { title: 'Pills', roles: ['role.button.text', 'role.button.frame', 'role.button.ground'] },
-      { title: 'Destructive', roles: ['role.button.danger'] },
+      { title: N_('Pills'), roles: ['role.button.text', 'role.button.frame', 'role.button.ground'] },
+      { title: N_('Destructive'), roles: ['role.button.danger'] },
     ],
   },
   {
     id: 'dialogs',
-    title: 'Dialogs',
-    note: 'Questions, confirmations, the pairing dialogs and the panels — every box that opens over the window.',
+    title: N_('Dialogs'),
+    note: N_('Questions, confirmations, the pairing dialogs and the panels — every box that opens over the window.'),
     colorGroups: [
-      { title: 'Box', roles: ['role.dialog.ground', 'role.dialog.frame', 'role.dialog.divider', 'role.dialog.scrim'] },
-      { title: 'Text', roles: ['role.dialog.title', 'role.dialog.body', 'role.dialog.note'] },
-      { title: 'Buttons', roles: ['role.dialog.button.text', 'role.dialog.button.frame', 'role.dialog.button.ground'] },
+      { title: N_('Box'), roles: ['role.dialog.ground', 'role.dialog.frame', 'role.dialog.divider', 'role.dialog.scrim'] },
+      { title: N_('Text'), roles: ['role.dialog.title', 'role.dialog.body', 'role.dialog.note'] },
+      { title: N_('Buttons'), roles: ['role.dialog.button.text', 'role.dialog.button.frame', 'role.dialog.button.ground'] },
     ],
   },
   {
     id: 'password',
-    title: 'Password dialog',
-    note: 'The box that asks for the password shown on the other device, and for the new name of a file being sent again.',
+    title: N_('Password dialog'),
+    note: N_('The box that asks for the password shown on the other device, and for the new name of a file being sent again.'),
     surfaces: [
-      textSurface('promptMessage', 'Question text', []),
-      textSurface('password', 'Password box', [], {
+      textSurface('promptMessage', N_('Question text'), []),
+      textSurface('password', N_('Password box'), [], {
         extraColors: [
-          colorField('password.bg', 'Background'),
-          colorField('password.stroke', 'Border colour'),
+          colorField('password.bg', N_('Background')),
+          colorField('password.stroke', N_('Border colour')),
         ],
         extraDims: [
-          dimField('password.strokeWidth', 'Border width', 16, BORDER_WIDTH),
-          dimField('password.cornerRadius', 'Corner radius', 60, CORNER_RADIUS),
+          dimField('password.strokeWidth', N_('Border width'), 16, BORDER_WIDTH),
+          dimField('password.cornerRadius', N_('Corner radius'), 60, CORNER_RADIUS),
         ],
       }),
-      textSurface('promptButton', 'Buttons (Cancel / OK)', [], {
+      textSurface('promptButton', N_('Buttons (Cancel / OK)'), [], {
         extraColors: [
-          colorField('promptButton.bg', 'Background'),
-          colorField('promptButton.stroke', 'Border colour'),
+          colorField('promptButton.bg', N_('Background')),
+          colorField('promptButton.stroke', N_('Border colour')),
         ],
         extraDims: [
           // OK is the dialog's main action and keeps its 3 px frame.
-          dimField('promptButton.strokeWidth', 'Border width (Cancel)', 16, PILL_REGULAR),
-          dimField('promptButton.cornerRadius', 'Corner radius', 60, PILL_RADIUS),
+          dimField('promptButton.strokeWidth', N_('Border width (Cancel)'), 16, PILL_REGULAR),
+          dimField('promptButton.cornerRadius', N_('Corner radius'), 60, PILL_RADIUS),
         ],
       }),
     ],
     colorGroups: [
       {
-        title: 'Dialog',
+        title: N_('Dialog'),
         colors: [
-          colorField('promptBg', 'Background'),
-          colorField('promptStroke', 'Border colour'),
+          colorField('promptBg', N_('Background')),
+          colorField('promptStroke', N_('Border colour')),
         ],
         dims: [
-          dimField('promptStrokeWidth', 'Border width', 16, 2),
-          dimField('promptCornerRadius', 'Corner radius', 60, 16),
+          dimField('promptStrokeWidth', N_('Border width'), 16, 2),
+          dimField('promptCornerRadius', N_('Corner radius'), 60, 16),
         ],
       },
     ],
   },
   {
     id: 'about',
-    title: 'About page',
-    note: 'The “About” dialog opened from the button under the title.',
+    title: N_('About page'),
+    note: N_('The “About” dialog opened from the button under the title.'),
     surfaces: [
-      textSurface('aboutTitle', 'Dialog title', []),
-      textSurface('aboutBody', 'Body text', []),
+      textSurface('aboutTitle', N_('Dialog title'), []),
+      textSurface('aboutBody', N_('Body text'), []),
     ],
     colorGroups: [
-      { title: 'About dialog', colors: [colorField('aboutBg', 'Background')], roles: ['aboutStroke'] },
+      { title: N_('About dialog'), colors: [colorField('aboutBg', N_('Background'))], roles: ['aboutStroke'] },
     ],
   },
   {
     id: 'fields',
-    title: 'Fields and pickers',
-    note: 'Where something is typed, chosen, dragged or ticked.',
+    title: N_('Fields and pickers'),
+    note: N_('Where something is typed, chosen, dragged or ticked.'),
     colorGroups: [
-      { title: 'Text fields and pickers', roles: ['role.field.text', 'role.field.ground', 'role.field.frame', 'role.field.placeholder'] },
-      { title: 'Sliders and swatches', roles: ['role.slider.track', 'role.slider.thumb', 'role.swatch.frame'] },
-      { title: 'Selection marks', roles: ['role.check.mark'] },
-      { title: 'Marked text and cursor', roles: ['role.selection.ground', 'role.selection.text', 'role.caret'] },
+      { title: N_('Text fields and pickers'), roles: ['role.field.text', 'role.field.ground', 'role.field.frame', 'role.field.placeholder'] },
+      { title: N_('Sliders and swatches'), roles: ['role.slider.track', 'role.slider.thumb', 'role.swatch.frame'] },
+      { title: N_('Selection marks'), roles: ['role.check.mark'] },
+      { title: N_('Marked text and cursor'), roles: ['role.selection.ground', 'role.selection.text', 'role.caret'] },
     ],
   },
   {
     id: 'menus',
-    title: 'Menus',
-    note: 'The menu a right-click on a paired device opens. Its switch follows “Main page → Switches”, and its icons the section “Icons”.',
+    title: N_('Menus'),
+    note: N_('The menu a right-click on a paired device opens. Its switch follows “Main page → Switches”, and its icons the section “Icons”.'),
     colorGroups: [
-      { title: 'Box', roles: ['role.menu.ground', 'role.menu.frame', 'role.menu.divider'] },
-      { title: 'Rows', roles: ['role.menu.header', 'role.menu.label', 'role.menu.pill', 'role.menu.danger'] },
+      { title: N_('Box'), roles: ['role.menu.ground', 'role.menu.frame', 'role.menu.divider'] },
+      { title: N_('Rows'), roles: ['role.menu.header', 'role.menu.label', 'role.menu.pill', 'role.menu.danger'] },
     ],
   },
   {
     id: 'icons',
-    title: 'Icons',
-    note: 'An icon is coloured by what its row does, the same in every menu, list and page, so a row can be found by colour before it is read.',
+    title: N_('Icons'),
+    note: N_('An icon is coloured by what its row does, the same in every menu, list and page, so a row can be found by colour before it is read.'),
     colorGroups: [
       {
-        title: 'Icon colours',
+        title: N_('Icon colours'),
         roles: ['role.icon.connect', 'role.icon.message', 'role.icon.contact', 'role.icon.share',
           'role.icon.view', 'role.icon.block', 'role.icon.delete'],
       },
@@ -464,44 +468,44 @@ const SECTIONS = [
   },
   {
     id: 'qr',
-    title: 'QR codes',
-    note: 'The code shown for the other device to scan — when a transfer starts and when pairing. A new colour shows on the next code drawn.',
+    title: N_('QR codes'),
+    note: N_('The code shown for the other device to scan — when a transfer starts and when pairing. A new colour shows on the next code drawn.'),
     colorGroups: [
-      { title: 'QR code', roles: ['role.qr.light', 'role.qr.dark'] },
+      { title: N_('QR code'), roles: ['role.qr.light', 'role.qr.dark'] },
     ],
   },
   {
     id: 'warnings',
-    title: 'Warnings',
+    title: N_('Warnings'),
     colorGroups: [
-      { title: 'Warning colours', roles: ['role.warning', 'role.delete'] },
+      { title: N_('Warning colours'), roles: ['role.warning', 'role.delete'] },
     ],
   },
   {
     id: 'page',
-    title: 'This settings page',
-    note: 'Restyle this customization page itself; changes apply live.',
+    title: N_('This settings page'),
+    note: N_('Restyle this customization page itself; changes apply live.'),
     surfaces: [
-      textSurface('page.title', 'Page title', []),
-      textSurface('page.section', 'Section headings', []),
-      textSurface('page.element', 'Element headings', []),
-      textSurface('page.label', 'Property labels', []),
-      textSurface('page.note', 'Notes, hints and explanations', [], { colorLabel: 'Text colour (dim gold)' }),
-      textSurface('page.button', 'Buttons (Done / Close)', [], {
+      textSurface('page.title', N_('Page title'), []),
+      textSurface('page.section', N_('Section headings'), []),
+      textSurface('page.element', N_('Element headings'), []),
+      textSurface('page.label', N_('Property labels'), []),
+      textSurface('page.note', N_('Notes, hints and explanations'), [], { colorLabel: N_('Text colour (dim gold)') }),
+      textSurface('page.button', N_('Buttons (Done / Close)'), [], {
         extraColors: [
-          colorField('page.button.bg', 'Background'),
-          colorField('page.button.stroke', 'Border colour'),
+          colorField('page.button.bg', N_('Background')),
+          colorField('page.button.stroke', N_('Border colour')),
         ],
         extraDims: [
-          dimField('page.button.strokeWidth', 'Border width', 16, PILL_REGULAR),
-          dimField('page.button.cornerRadius', 'Corner radius', 60, PILL_RADIUS),
+          dimField('page.button.strokeWidth', N_('Border width'), 16, PILL_REGULAR),
+          dimField('page.button.cornerRadius', N_('Corner radius'), 60, PILL_RADIUS),
         ],
       }),
     ],
     colorGroups: [
-      { title: 'Page background', colors: [colorField('page.bg', 'Background')] },
-      { title: 'Sections and index', roles: ['page.divider', 'page.fold', 'page.chip.text', 'page.chip.frame', 'page.chip.ground'] },
-      { title: 'Rows', roles: ['page.rule', 'page.action.text', 'page.action.frame', 'page.action.ground'] },
+      { title: N_('Page background'), colors: [colorField('page.bg', N_('Background'))] },
+      { title: N_('Sections and index'), roles: ['page.divider', 'page.fold', 'page.chip.text', 'page.chip.frame', 'page.chip.ground'] },
+      { title: N_('Rows'), roles: ['page.rule', 'page.action.text', 'page.action.frame', 'page.action.ground'] },
     ],
   },
 ];
@@ -509,28 +513,31 @@ const SECTIONS = [
 // Default label texts (the value used when "<key>.text" is unset).
 const DEFAULT_TEXTS = {
   'title.text': '白い熊 魔法絨毯',
-  'about.text': 'About',
+  'about.text': N_('About'),
   'uiButton.text': '白い熊 魔法絨毯 UI',
-  'devicesButton.text': 'Devices ＋',
-  'bluetooth.text': 'Use Bluetooth',
-  'modeInstruction.text': 'Select File Mode',
-  'connectionInstruction.text': 'Select Connection Mode',
-  'peerInstruction.text': 'Select Peer OS',
-  'send.text': 'Send',
-  'receive.text': 'Receive',
-  'hotspot.text': 'Hotspot',
-  'sharedNetwork.text': 'Shared Network',
+  'devicesButton.text': N_('Devices ＋'),
+  'bluetooth.text': N_('Use Bluetooth'),
+  'modeInstruction.text': N_('Select File Mode'),
+  'connectionInstruction.text': N_('Select Connection Mode'),
+  'peerInstruction.text': N_('Select Peer OS'),
+  'send.text': N_('Send'),
+  'receive.text': N_('Receive'),
+  'hotspot.text': N_('Hotspot'),
+  'sharedNetwork.text': N_('Shared Network'),
   'androidOs.text': 'Android',
   'iosOs.text': 'iOS',
   'linuxOs.text': 'Linux',
   'macOs.text': 'macOS',
   'windowsOs.text': 'Windows',
-  'cancel.text': 'Cancel Transfer',
-  'start.filesText': 'Files to send',
-  'start.dirText': 'Directory to send',
-  'start.folderText': 'Select directory',
-  'output.hint': 'Welcome to 白い熊 魔法絨毯!\nOnce other options are selected, drag and drop can be used to start a transfer.',
+  'cancel.text': N_('Cancel Transfer'),
+  'start.filesText': N_('Files to send'),
+  'start.dirText': N_('Directory to send'),
+  'start.folderText': N_('Select directory'),
+  'output.hint': N_('Welcome to 白い熊 魔法絨毯!\nOnce other options are selected, drag and drop can be used to start a transfer.'),
 };
+
+/** The default of a label text, in the language in force. */
+function defaultText(key) { return DEFAULT_TEXTS[key] === undefined ? undefined : t(DEFAULT_TEXTS[key]); }
 
 // The version label defaults to the app's full version (fetched from Tauri); no "Version" prefix.
 let appVersion = '';
@@ -691,7 +698,7 @@ function applyTexts() {
     'peerInstruction', 'send', 'receive', 'hotspot', 'sharedNetwork', 'androidOs', 'iosOs', 'linuxOs',
     'macOs', 'windowsOs', 'cancel']) {
     const target = document.querySelector(TEXT_SELECTORS[key]);
-    if (target) target.innerText = Settings.textOr(key + '.text', DEFAULT_TEXTS[key + '.text']);
+    if (target) target.innerText = Settings.textOr(key + '.text', defaultText(key + '.text'));
   }
   // Version label: full versionName, no "Version" prefix, unless overridden.
   const versionEl = document.querySelector(TEXT_SELECTORS.version);
@@ -702,12 +709,13 @@ function applyTexts() {
   const receiveChecked = document.getElementById('receiveButton');
   if (startEl) startEl.innerText = startLabel(receiveChecked && receiveChecked.checked ? 'receive' : 'send');
   const sendDirEl = document.getElementById('sendDirButton');
-  if (sendDirEl) sendDirEl.innerText = Settings.textOr('start.dirText', DEFAULT_TEXTS['start.dirText']);
+  if (sendDirEl) sendDirEl.innerText = Settings.textOr('start.dirText', defaultText('start.dirText'));
   // Welcome text: swap only while the box still shows a known default/hint, never over transfer logs.
   const out = document.getElementById('outputBox');
   if (out) {
-    const hint = Settings.textOr('output.hint', DEFAULT_TEXTS['output.hint']);
-    const known = [DEFAULT_TEXTS['output.hint'], lastAppliedHint].filter(Boolean);
+    const hint = Settings.textOr('output.hint', defaultText('output.hint'));
+    // The default in either language, and whatever was put there last.
+    const known = [DEFAULT_TEXTS['output.hint'], defaultText('output.hint'), lastAppliedHint].filter(Boolean);
     if (known.some((k) => out.innerText.trim() === k.trim())) out.innerText = hint;
     lastAppliedHint = hint;
   }
@@ -716,8 +724,8 @@ let lastAppliedHint = null;
 
 function startLabel(mode) {
   return mode === 'receive'
-    ? Settings.textOr('start.folderText', DEFAULT_TEXTS['start.folderText'])
-    : Settings.textOr('start.filesText', DEFAULT_TEXTS['start.filesText']);
+    ? Settings.textOr('start.folderText', defaultText('start.folderText'))
+    : Settings.textOr('start.filesText', defaultText('start.filesText'));
 }
 
 // Luminance-preserving logo colorize (Android's ColorMatrix port): each pixel keeps its brightness
@@ -837,7 +845,7 @@ export function forkInfo(title, body, actions, options = {}) {
 
 /** Single-OK dialog that closes only itself — every failure message uses this. */
 export function forkAlert(title, body) {
-  forkInfo(title, body, [{ label: 'OK', onClick: (close) => close() }]);
+  forkInfo(title, body, [{ label: t('OK'), onClick: (close) => close() }]);
 }
 
 /**
@@ -847,9 +855,9 @@ export function forkAlert(title, body) {
 export function forkConfirm(title, body, options = {}) {
   return new Promise((resolve) => {
     forkInfo(title, body, [
-      { label: options.cancel || 'Cancel', onClick: (close) => { close(); resolve(false); } },
+      { label: options.cancel || t('Cancel'), onClick: (close) => { close(); resolve(false); } },
       {
-        label: options.confirm || 'OK',
+        label: options.confirm || t('OK'),
         danger: !!options.danger,
         onClick: (close) => { close(); resolve(true); },
       },
@@ -891,7 +899,7 @@ export function forkChooser(title, items, onPick, onCancel) {
   });
   box.appendChild(list);
   const row = el('div', 'fork-info-actions');
-  const cancel = pill('Cancel');
+  const cancel = pill(t('Cancel'));
   cancel.onclick = cancelled;
   row.appendChild(cancel);
   box.appendChild(row);
@@ -995,7 +1003,7 @@ function showAbout(message) {
     box.appendChild(el('div', 'fork-about-title'));
     box.appendChild(el('div', 'fork-about-body'));
     const row = el('div', 'fork-info-actions');
-    const close = pill('Close', { className: 'fork-btn' });
+    const close = pill(t('Close'), { className: 'fork-btn' });
     close.id = 'forkAboutClose';
     close.onclick = () => { modal.style.display = 'none'; };
     row.appendChild(close);
@@ -1052,8 +1060,8 @@ function rowShell(iconName, tint, label, note) {
 
 /** The small pill that puts one value back to its default. */
 function defaultPill(onClick) {
-  const button = pill('Default', { mini: true });
-  button.title = 'Back to the default';
+  const button = pill(t('Default'), { mini: true });
+  button.title = t('Back to the default');
   button.onclick = onClick;
   return button;
 }
@@ -1069,7 +1077,8 @@ function colourIcon(label) {
 function colorRow(field) {
   const info = roleInfo(field.key) || {};
   const label = field.label || info.label || field.key;
-  const row = rowShell(info.icon || colourIcon(label), info.tint || 'view', label, info.note);
+  // The icon is told from the English label; the row shows it translated.
+  const row = rowShell(info.icon || colourIcon(label), info.tint || 'view', t(label), info.note && t(info.note));
   const input = document.createElement('input');
   input.type = 'color';
   const sync = () => { input.value = colour(field.key); };
@@ -1083,7 +1092,7 @@ function colorRow(field) {
 
 // One dimension row: slider 0..max with live value + a reset.
 function dimRow(field) {
-  const row = rowShell(/radius/i.test(field.label) ? 'corner' : 'lines', 'view', field.label);
+  const row = rowShell(/radius/i.test(field.label) ? 'corner' : 'lines', 'view', t(field.label));
   const input = document.createElement('input');
   input.type = 'range';
   input.min = '0';
@@ -1093,7 +1102,7 @@ function dimRow(field) {
   const sync = () => {
     const value = eDim(field.key, field.def);
     input.value = String(value);
-    valueLabel.innerText = `${value}px${Settings.sizeOrNull(field.key) === null ? ' (default)' : ''}`;
+    valueLabel.innerText = Settings.sizeOrNull(field.key) === null ? t('{0}px (default)', value) : `${value}px`;
   };
   sync();
   input.oninput = () => { Settings.setDim(field.key, Number(input.value)); sync(); applyAll(); };
@@ -1104,11 +1113,11 @@ function dimRow(field) {
 }
 
 function textRow(field) {
-  const row = rowShell('text', 'message', field.label);
+  const row = rowShell('text', 'message', t(field.label));
   const input = document.createElement('input');
   input.type = 'text';
   input.className = 'fork-text-input';
-  input.placeholder = DEFAULT_TEXTS[field.key] || '(default)';
+  input.placeholder = defaultText(field.key) || t('(default)');
   input.value = Settings.text(field.key);
   input.oninput = () => { Settings.setText(field.key, input.value); applyAll(); };
   row.appendChild(input);
@@ -1140,7 +1149,7 @@ function addExternalFont(onAdded) {
       try {
         Settings.addFontFile(name, reader.result);
       } catch (e) {
-        forkAlert('Could not store the font', 'It is too large for the app’s local storage.');
+        forkAlert(t('Could not store the font'), t('It is too large for the app’s local storage.'));
         return;
       }
       registerFonts();
@@ -1156,7 +1165,7 @@ function fontRows(surface) {
 
   // Font family: the value opens a list, each family drawn in its own glyphs, and the list
   // ends — after a divider — with the row that brings in a font file.
-  const famRow = rowShell('font', 'view', 'Font');
+  const famRow = rowShell('font', 'view', t('Font'));
   const famValue = valueButton(() => {
     const values = Settings.familyValues();
     const labels = Settings.familyLabels();
@@ -1164,8 +1173,8 @@ function fontRows(surface) {
     const items = values.map((value, i) => ({
       label: labels[i], family: value, icon: 'font', tint: 'view', current: value === current,
     }));
-    items.push({ label: 'Add external font…', icon: 'import', tint: 'share', divider: true });
-    forkChooser('Font', items, (index) => {
+    items.push({ label: t('Add external font…'), icon: 'import', tint: 'share', divider: true });
+    forkChooser(t('Font'), items, (index) => {
       const set = (value) => { Settings.setFamily(surface.key + '.family', value); syncFamily(); applyAll(); };
       if (index === values.length) addExternalFont(set);
       else set(values[index]);
@@ -1182,21 +1191,21 @@ function fontRows(surface) {
   rows.push(famRow);
 
   // Style: a plain list of choices.
-  const styleRow = rowShell('style', 'view', 'Style');
+  const styleRow = rowShell('style', 'view', t('Style'));
   const styleValue = valueButton(() => {
     const current = Settings.style(surface.key + '.style');
-    forkChooser('Style', STYLE_LABELS.map((label, i) => ({ label, current: STYLE_VALUES[i] === current })),
+    forkChooser(t('Style'), STYLE_LABELS.map((label, i) => ({ label: t(label), current: STYLE_VALUES[i] === current })),
       (index) => { Settings.setStyle(surface.key + '.style', STYLE_VALUES[index]); syncStyle(); applyAll(); });
   });
   const syncStyle = () => {
-    styleValue.text.innerText = STYLE_LABELS[STYLE_VALUES.indexOf(Settings.style(surface.key + '.style'))] || STYLE_LABELS[0];
+    styleValue.text.innerText = t(STYLE_LABELS[STYLE_VALUES.indexOf(Settings.style(surface.key + '.style'))] || STYLE_LABELS[0]);
   };
   syncStyle();
   styleRow.appendChild(styleValue.button);
   rows.push(styleRow);
 
   // Size.
-  const sizeRow = rowShell('size', 'view', 'Text size (px, 0 = default)');
+  const sizeRow = rowShell('size', 'view', t('Text size (px, 0 = default)'));
   const sizeInput = document.createElement('input');
   sizeInput.type = 'number';
   sizeInput.min = '0';
@@ -1230,7 +1239,7 @@ export function actionRow(label, note, options = {}) {
 
 /** “Reset to default” for one element: acts in place, so no ›; it removes, so its icon is red. */
 function resetRow(keys) {
-  return actionRow('Reset to default', 'Clears everything set for this element.', {
+  return actionRow(t('Reset to default'), t('Clears everything set for this element.'), {
     icon: 'reset', tint: 'delete',
     onClick: () => { Settings.remove(keys); applyAll(); rebuildSettingsPage(); },
   });
@@ -1238,12 +1247,12 @@ function resetRow(keys) {
 
 function buildSurface(surface, container) {
   const box = el('div', 'fork-element');
-  box.appendChild(el('div', 'fork-element-title', surface.title));
+  box.appendChild(el('div', 'fork-element-title', t(surface.title)));
   const controls = el('div', 'fork-controls');
 
   for (const label of surface.labels) controls.appendChild(textRow(label));
   if (surface.hasTextColor) {
-    controls.appendChild(colorRow(colorField(surface.key + '.color', surface.colorLabel || 'Text colour')));
+    controls.appendChild(colorRow(colorField(surface.key + '.color', surface.colorLabel || N_('Text colour'))));
   }
   for (const row of fontRows(surface)) controls.appendChild(row);
   for (const c of surface.extraColors) controls.appendChild(colorRow(c));
@@ -1256,7 +1265,7 @@ function buildSurface(surface, container) {
 
 function buildColorGroup(group, container) {
   const box = el('div', 'fork-element');
-  box.appendChild(el('div', 'fork-element-title', group.title));
+  box.appendChild(el('div', 'fork-element-title', t(group.title)));
   const controls = el('div', 'fork-controls');
   const colors = group.colors || [];
   const dims = group.dims || [];
@@ -1280,11 +1289,11 @@ function buildColorGroup(group, container) {
 /** The line under the page's Export / Import pill: the directory and its newest backup. */
 async function exportSummary() {
   const dir = Backup.exportDir();
-  if (!dir) return { text: 'No backup directory set.', warn: true };
+  if (!dir) return { text: t('No backup directory set.'), warn: true };
   const newest = (await Backup.listBackups())[0];
-  if (!newest) return { text: `${dir} — no backup yet.`, warn: true };
-  const stamp = new Date(newest.modified).toLocaleString();
-  return { text: `${dir} — latest ${stamp}.`, warn: false };
+  if (!newest) return { text: t('{0} — no backup yet.', dir), warn: true };
+  const stamp = new Date(newest.modified).toLocaleString(locale());
+  return { text: t('{0} — latest {1}.', dir, stamp), warn: false };
 }
 
 async function refreshExportSummary() {
@@ -1324,32 +1333,32 @@ function openExportPanel() {
 
   async function onExport() {
     if (!Backup.exportDir()) { await pickDirectory(); return; }
-    if (!selected.size) { forkAlert('Export', 'No categories selected.'); return; }
+    if (!selected.size) { forkAlert(t('Export'), t('No categories selected.')); return; }
     try {
       const result = await Backup.runExport(selected, appVersion);
       const body = [
         result.path,
-        `${Backup.humanSize(result.bytes)} · ${result.lines.length} categories`,
+        t('{0} · {1} categories', Backup.humanSize(result.bytes), result.lines.length),
         ...result.lines.map((line) => `· ${line}`),
       ].join('\n');
-      forkInfo('Export finished', body, [
-        { label: 'OK', onClick: (close) => { close(); closeChain(); } },
+      forkInfo(t('Export finished'), body, [
+        { label: t('OK'), onClick: (close) => { close(); closeChain(); } },
       ]);
     } catch (e) {
-      forkAlert('Export failed', String((e && e.message) || e));
+      forkAlert(t('Export failed'), String((e && e.message) || e));
     }
   }
 
   async function onImport() {
     if (!Backup.exportDir()) { await pickDirectory(); return; }
-    if (!selected.size) { forkAlert('Import', 'No categories selected.'); return; }
+    if (!selected.size) { forkAlert(t('Import'), t('No categories selected.')); return; }
     const backups = await Backup.listBackups();
     if (!backups.length) {
-      forkAlert('Import', 'No backup of this app was found in the backup directory.');
+      forkAlert(t('Import'), t('No backup of this app was found in the backup directory.'));
       return;
     }
     forkChooser(
-      'Choose a backup',
+      t('Choose a backup'),
       backups.map((b) => ({ label: b.name, sub: Backup.humanSize(b.size), icon: 'archive', tint: 'share' })),
       async (which) => {
         const dir = Backup.exportDir().replace(/\/+$/, '');
@@ -1358,19 +1367,20 @@ function openExportPanel() {
           // The theme engine caches the store in memory — reload it and repaint immediately.
           Settings.load();
           registerFonts();
+          applyStoredLanguage();
           applyAll();
           const body = [
             ...(result.lines.length ? result.lines.map((line) => `· ${line}`)
-              : ['Nothing in this backup matched the selected categories.']),
+              : [t('Nothing in this backup matched the selected categories.')]),
             '',
-            'Restart the app for everything to take effect.',
+            t('Restart the app for everything to take effect.'),
           ].join('\n');
-          forkInfo('Import finished', body, [
-            { label: 'Later', onClick: (close) => { close(); closeChain(); } },
-            { label: 'Restart now', onClick: () => Backup.restartApp() },
+          forkInfo(t('Import finished'), body, [
+            { label: t('Later'), onClick: (close) => { close(); closeChain(); } },
+            { label: t('Restart now'), onClick: () => Backup.restartApp() },
           ]);
         } catch (e) {
-          forkAlert('Import failed', String((e && e.message) || e));
+          forkAlert(t('Import failed'), String((e && e.message) || e));
         }
       },
     );
@@ -1378,32 +1388,31 @@ function openExportPanel() {
 
   async function render() {
     box.innerHTML = '';
-    box.appendChild(el('div', 'fork-panel-title', 'Export / Import'));
+    box.appendChild(el('div', 'fork-panel-title', t('Export / Import')));
     box.appendChild(el('div', 'fork-panel-desc',
-      'Save everything you have set in this app to one .zip in your backup directory, or restore it ' +
-      'from one. Importing merges: categories the file doesn’t carry are left alone.'));
+      t('Save everything you have set in this app to one .zip in your backup directory, or restore it from one. Importing merges: categories the file doesn’t carry are left alone.')));
 
     // Where the backups go: a pill, because it opens the directory picker; the directory itself
     // stands beneath it, in the warning colour while there is none.
     const dir = Backup.exportDir();
-    const dirRow = actionRow('Backup directory', dir || 'No backup directory set — press the pill to choose one.', {
+    const dirRow = actionRow(t('Backup directory'), dir || t('No backup directory set — press the pill to choose one.'), {
       icon: 'directory', tint: 'view', opens: true, onClick: pickDirectory,
     });
     if (!dir) dirRow.summary.classList.add('fork-warn');
     box.appendChild(dirRow);
 
-    const status = el('div', 'fork-status-line', 'Reading the backup directory…');
+    const status = el('div', 'fork-status-line', t('Reading the backup directory…'));
     box.appendChild(status);
     if (!dir) {
-      status.innerText = 'No backup directory set.';
+      status.innerText = t('No backup directory set.');
       status.classList.add('fork-warn');
     } else {
       const newest = (await Backup.listBackups())[0];
       if (newest) {
-        status.innerText = `Latest export: ${new Date(newest.modified).toLocaleString()} ` +
-          `(${Backup.humanSize(newest.size)}).`;
+        status.innerText = t('Latest export: {0} ({1}).',
+          new Date(newest.modified).toLocaleString(locale()), Backup.humanSize(newest.size));
       } else {
-        status.innerText = 'No backup in this directory yet.';
+        status.innerText = t('No backup in this directory yet.');
         status.classList.add('fork-warn');
       }
     }
@@ -1422,7 +1431,7 @@ function openExportPanel() {
     };
     allRow.appendChild(allBox);
     allRow.appendChild(icon('check', 'view'));
-    const allLabel = el('span', null, 'Select all');
+    const allLabel = el('span', null, t('Select all'));
     allLabel.style.fontWeight = 'bold';
     allRow.appendChild(allLabel);
     box.appendChild(allRow);
@@ -1435,7 +1444,7 @@ function openExportPanel() {
       check.onchange = () => { if (check.checked) selected.add(cat.id); else selected.delete(cat.id); };
       row.appendChild(check);
       row.appendChild(icon(CATEGORY_ICONS[cat.id] || 'file', 'view'));
-      row.appendChild(el('span', null, cat.label));
+      row.appendChild(el('span', null, t(cat.label)));
       box.appendChild(row);
     }
 
@@ -1444,14 +1453,14 @@ function openExportPanel() {
     // The button bar: Cancel alone on the left, Import + Export grouped on the right — Export,
     // the one thing the panel is for, the main pill.
     const bar = el('div', 'fork-pill-bar');
-    const cancel = pill('Cancel');
+    const cancel = pill(t('Cancel'));
     cancel.onclick = closePanel;
     bar.appendChild(cancel);
     bar.appendChild(el('div', 'fork-pill-spacer'));
-    const importBtn = pill('Import', { icon: 'import', tint: 'share' });
+    const importBtn = pill(t('Import'), { icon: 'import', tint: 'share' });
     importBtn.onclick = onImport;
     bar.appendChild(importBtn);
-    const exportBtn = pill('Export', { main: true, icon: 'export', tint: 'share' });
+    const exportBtn = pill(t('Export'), { main: true, icon: 'export', tint: 'share' });
     exportBtn.onclick = onExport;
     bar.appendChild(exportBtn);
     box.appendChild(bar);
@@ -1469,15 +1478,112 @@ function openExportPanel() {
 // the same order when it is let go. Order and fold state are stored with the page's own
 // settings, so they survive a restart and travel in the backup.
 
-/** Every section of the page, in its default order: {id, title, note, build(body)}. */
+// ── App language ──────────────────────────────────────────────────────────────────────────────
+//
+// The first section of the page and the first chip of the index (black-yellow-theme skill, “App
+// language”): one row, “Language: ‹current›”, that opens the picker — 日本語 and English as two
+// pinned pills, under them a framed box with “System default”. The choice is stored as
+// `app.language` (absent = System default) in this store, so it travels in the backup's
+// “Appearance” category, and applies at once.
+
+/** The name the row shows for the language chosen now. */
+function languageName(value) {
+  const found = LANGUAGES.find((l) => l.tag === value);
+  return found ? found.name : t('System default');
+}
+
+/** Puts the stored choice in force — after an import or a reset changed the store beneath it. */
+function applyStoredLanguage() {
+  setLanguageChoice(Settings.text(LANGUAGE_KEY));
+}
+
+function chooseLanguage(value) {
+  Settings.setText(LANGUAGE_KEY, value);
+  setLanguageChoice(value);
+}
+
+/**
+ * One choice of the picker, left to right: the selection mark, the flag (a globe for System
+ * default), the name in its own language with its country beneath, and the tag at the right.
+ * `pinned` is one of the two full-width pills on top; otherwise a plain row of the box.
+ */
+function languageOption(option, current, pinned, onPick) {
+  const button = el('button', pinned ? 'fork-lang-pill' : 'fork-lang-row');
+  button.type = 'button';
+  if (current) button.classList.add('fork-current');
+  button.appendChild(el('span', 'fork-lang-mark'));
+  const flag = el('img', 'fork-lang-flag');
+  flag.src = option.flag || 'assets/sk_flag_globe.png';
+  flag.alt = '';
+  button.appendChild(flag);
+  const text = el('span', 'fork-lang-text');
+  text.appendChild(el('span', 'fork-lang-name', option.name));
+  if (option.country) text.appendChild(el('span', 'fork-lang-country', option.country));
+  button.appendChild(text);
+  button.appendChild(el('span', 'fork-lang-tag', option.shown || ''));
+  button.onclick = onPick;
+  return button;
+}
+
+function openLanguageDialog(onChosen) {
+  const overlay = el('div', 'fork-overlay');
+  const box = el('div', 'fork-info-box fork-lang-dialog');
+  const title = el('div', 'fork-info-title fork-lang-title');
+  title.appendChild(icon('globe', 'contact'));
+  title.appendChild(el('span', null, t('App language')));
+  box.appendChild(title);
+
+  const close = () => overlay.remove();
+  const pick = (value) => () => { close(); chooseLanguage(value); if (onChosen) onChosen(); };
+  const chosen = languageChoice();
+
+  // The pinned pair, outside the box: 日本語 first, then English, in every app.
+  const pinned = el('div', 'fork-lang-pinned');
+  for (const option of LANGUAGES) {
+    pinned.appendChild(languageOption(option, chosen === option.tag, true, pick(option.tag)));
+  }
+  box.appendChild(pinned);
+
+  // The framed box: System default first, then every other listed language — none yet.
+  const list = el('div', 'fork-lang-box');
+  list.appendChild(languageOption({ name: t('System default') }, chosen === '', false, pick('')));
+  box.appendChild(list);
+
+  const row = el('div', 'fork-info-actions');
+  const cancel = pill(t('Cancel'));
+  cancel.onclick = close;
+  row.appendChild(cancel);
+  box.appendChild(row);
+  overlay.appendChild(box);
+  overlay._dismiss = close;
+  document.body.appendChild(overlay);
+}
+
+function languageSection() {
+  return {
+    id: 'language',
+    title: t('App language'),
+    icon: 'globe',
+    tint: 'contact',
+    build(body) {
+      const row = actionRow(t('Language: {0}', languageName(languageChoice())), '', {
+        main: true, opens: true, icon: 'globe', tint: 'contact', onClick: () => openLanguageDialog(),
+      });
+      row.classList.add('fork-level-row');
+      body.appendChild(row);
+    },
+  };
+}
+
+/** Every section of the page, in its default order: {id, title, note, icon, tint, build(body)}. */
 function pageSections() {
-  const sections = [{
+  const sections = [languageSection(), {
     id: 'export',
-    title: 'Export / Import',
-    note: 'Carry everything you set in this app to another device, or put it back.',
+    title: t('Export / Import'),
+    note: t('Carry everything you set in this app to another device, or put it back.'),
     build(body) {
       // The section's one panel, so its pill is the main one: thick, bold, › because it opens.
-      const row = actionRow('Export / Import…', 'Reading the backup directory…', {
+      const row = actionRow(t('Export / Import…'), t('Reading the backup directory…'), {
         main: true, opens: true, icon: 'export', tint: 'share', onClick: openExportPanel,
       });
       row.classList.add('fork-level-row');
@@ -1490,8 +1596,8 @@ function pageSections() {
   for (const section of SECTIONS) {
     sections.push({
       id: section.id,
-      title: section.title,
-      note: section.note,
+      title: t(section.title),
+      note: section.note && t(section.note),
       build(body) {
         for (const surface of (section.surfaces || [])) buildSurface(surface, body);
         for (const group of (section.colorGroups || [])) buildColorGroup(group, body);
@@ -1501,36 +1607,37 @@ function pageSections() {
 
   sections.push({
     id: 'maintenance',
-    title: 'Maintenance',
-    note: 'Put things back the way they came.',
+    title: t('Maintenance'),
+    note: t('Put things back the way they came.'),
     build(body) {
-      const order = actionRow('Reset section order',
-        'Puts the sections of this page, and the chips of its index, back in their original order. Nothing else changes.', {
+      const order = actionRow(t('Reset section order'),
+        t('Puts the sections of this page, and the chips of its index, back in their original order. Nothing else changes.'), {
           icon: 'order', tint: 'view',
           onClick: () => { Settings.remove([SECTION_ORDER_KEY]); rebuildSettingsPage(); },
         });
-      const colours = actionRow('Reset all colours',
-        'Every colour on this page goes back to its default. Texts, fonts, sizes and borders stay as they are.', {
+      const colours = actionRow(t('Reset all colours'),
+        t('Every colour on this page goes back to its default. Texts, fonts, sizes and borders stay as they are.'), {
           icon: 'drop', danger: true,
           onClick: async () => {
-            const yes = await forkConfirm('Reset all colours?',
-              'Every colour set on this page goes back to its default. Texts, fonts, sizes and borders stay as they are.',
-              { confirm: 'Reset', danger: true });
+            const yes = await forkConfirm(t('Reset all colours?'),
+              t('Every colour set on this page goes back to its default. Texts, fonts, sizes and borders stay as they are.'),
+              { confirm: t('Reset'), danger: true });
             if (!yes) return;
             Settings.remove(ROLE_KEYS);
             applyAll();
             rebuildSettingsPage();
           },
         });
-      const everything = actionRow('Reset all to defaults',
-        'Everything set on this page goes back to the fork defaults — colours, texts, fonts and borders, the order and folding of the sections, and the fonts you imported.', {
+      const everything = actionRow(t('Reset all to defaults'),
+        t('Everything set on this page goes back to the fork defaults — colours, texts, fonts and borders, the order and folding of the sections, and the fonts you imported.'), {
           icon: 'reset', danger: true,
           onClick: async () => {
-            const yes = await forkConfirm('Reset everything?',
-              'Every customization goes back to the fork defaults, and the fonts you imported are removed.',
-              { confirm: 'Reset', danger: true });
+            const yes = await forkConfirm(t('Reset everything?'),
+              t('Every customization goes back to the fork defaults, and the fonts you imported are removed.'),
+              { confirm: t('Reset'), danger: true });
             if (!yes) return;
             Settings.clearAll();
+            applyStoredLanguage();
             applyAll();
             rebuildSettingsPage();
           },
@@ -1580,6 +1687,7 @@ function buildSection(def, open) {
   const head = el('div', 'fork-section-head');
   head.setAttribute('role', 'button');
   head.tabIndex = 0;
+  if (def.icon) head.appendChild(icon(def.icon, def.tint, 'fork-section-icon'));
   head.appendChild(el('div', 'fork-section-title', def.title));
   const fold = el('span', 'fork-fold', '›');
   head.appendChild(fold);
@@ -1624,8 +1732,10 @@ function buildSection(def, open) {
  * reason the device strip gives: the window's own drop handler takes files through that.
  */
 function buildChip(def, index, onJump, onDrop) {
-  const chip = el('button', 'fork-chip', def.title);
+  const chip = el('button', 'fork-chip');
   chip.type = 'button';
+  if (def.icon) chip.appendChild(icon(def.icon, def.tint));
+  chip.appendChild(el('span', null, def.title));
   chip.dataset.section = def.id;
 
   let pressed = null;
@@ -1732,7 +1842,7 @@ function openSettings() {
   const header = el('div', 'fork-page-header');
   header.appendChild(el('div', 'fork-page-title',
     `${Settings.textOr('title.text', DEFAULT_TEXTS['title.text'])} UI${appVersion ? ' — ' + appVersion : ''}`));
-  const doneBtn = pill('Done', { className: 'fork-btn' });
+  const doneBtn = pill(t('Done'), { className: 'fork-btn' });
   doneBtn.onclick = () => { page.style.display = 'none'; applyAll(); };
   const buttons = el('div', 'fork-page-buttons');
   buttons.appendChild(doneBtn);
@@ -1788,9 +1898,22 @@ window.forkUI = {
   switchInput,
 };
 
+// A new language: every text this module draws, the open UI page, and the About dialog if it
+// is open. The other modules listen for themselves.
+onLanguageChange(() => {
+  applyAll();
+  rebuildSettingsPage();
+  const modal = document.getElementById('forkAboutModal');
+  if (modal && modal.style.display !== 'none' && window.forkAboutText) showAbout(window.forkAboutText());
+  const close = document.getElementById('forkAboutClose');
+  if (close) close.querySelector('.fork-pill-label').innerText = t('Close');
+});
+
 window.addEventListener('DOMContentLoaded', async () => {
   Settings.load();
   registerFonts();
+  applyStatic();
+  tellBackend();
   applyAll();
   try {
     appVersion = await window.__TAURI__.app.getVersion();

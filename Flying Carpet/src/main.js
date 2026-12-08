@@ -1,5 +1,7 @@
 const { core, dialog, os } = window.__TAURI__;
 import { QRCode } from './deps/qrcode.js'
+import { t, N_, onLanguageChange } from './i18n.js'
+import { isSingleFile } from './lanes.js'
 
 let aboutButton;
 let canUseBluetooth = false;
@@ -80,13 +82,13 @@ window.addEventListener('DOMContentLoaded', async () => {
   // check for bluetooth support
   let error = await core.invoke('check_support');
   if (error != null) {
-    output(`Bluetooth initialization failed: ${error}. Disable the Bluetooth switch in 白い熊 魔法絨毯 on the other device to run a transfer.`);
+    output(t('Bluetooth initialization failed: {0}. Disable the Bluetooth switch in 白い熊 魔法絨毯 on the other device to run a transfer.', error));
     bluetoothSwitch.disabled = true;
     bluetoothSwitch.checked = false;
     usingBluetooth = false;
     canUseBluetooth = false;
   } else {
-    output('Bluetooth is supported.');
+    output(t('Bluetooth is supported.'));
     bluetoothSwitch.disabled = false;
     // whatever it was last set to, or on for a first run
     bluetoothSwitch.checked = rememberedBluetooth();
@@ -96,7 +98,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   // about button (fork: themeable in-page dialog instead of the native alert)
   aboutButton.onclick = () => {
-    window.forkUI.showAbout(aboutMessage);
+    window.forkUI.showAbout(aboutText());
   }
 
   // output handler
@@ -119,8 +121,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   await appWindow.listen('updateProgressDetails', (event) => {
     progressDetails.innerText = event.payload.current;
     progressTotalDetails.innerText = event.payload.total;
-    // "File 1 of 1" needs no second row; anything else does
-    let multi = !/^File 1 of 1\b/.test(event.payload.total);
+    // "File 1 of 1" needs no second row; anything else does (the test reads only the numbers,
+    // since the Rust side writes the line in the language in force)
+    let multi = !isSingleFile(event.payload.total);
     totalProgressBar.dataset.multiFile = multi ? 'true' : 'false';
     totalProgressBar.style.display = multi ? '' : 'none';
     progressTotalDetails.style.display = multi ? '' : 'none';
@@ -153,9 +156,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     console.log(event);
     // fork: asked in the theme's own dialog, pills and all, rather than the platform's box
     let choice = await window.forkUI.confirm(
-      'Confirm Bluetooth PIN',
-      `Is this code displayed on the other device?\n\n${event.payload.message}`,
-      { confirm: 'Yes', cancel: 'No' },
+      t('Confirm Bluetooth PIN'),
+      t('Is this code displayed on the other device?') + `\n\n${event.payload.message}`,
+      { confirm: t('Yes'), cancel: t('No') },
     );
     console.log('choice:', choice);
     await core.invoke('user_bluetooth_pair', {
@@ -193,7 +196,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       startTransfer(true);
     } else if (selectedMode === 'receive') {
       if (event.payload.length !== 1) {
-        output('Error: if receiving, must drop only one destination directory.');
+        output(t('Error: if receiving, must drop only one destination directory.'));
         return;
       }
       let is_dir = await core.invoke('is_dir', { path: event.payload[0] });
@@ -201,11 +204,11 @@ window.addEventListener('DOMContentLoaded', async () => {
         selectedFolder = event.payload[0];
         rememberFolder(selectedFolder);
       } else {
-        output('Error: if receiving, must select directory as destination.');
+        output(t('Error: if receiving, must select directory as destination.'));
       }
       startTransfer(true);
     } else {
-      output('Error: must select whether sending or receiving before dropping files or directory.');
+      output(t('Error: must select whether sending or receiving before dropping files or directory.'));
     }
     checkStatus();
   });
@@ -294,7 +297,7 @@ function refreshLastDirButton() {
   let show = selectedMode === 'receive' && !!last && startButton.style.display !== 'none';
   lastDirButton.style.display = show ? '' : 'none';
   if (last) {
-    lastDirButton.innerText = `Receive in \u201c${prettyPath(last)}\u201d`;
+    lastDirButton.innerText = t('Receive in “{0}”', prettyPath(last));
     lastDirButton.title = last;
   }
 }
@@ -388,7 +391,7 @@ let askConflict = (name, identical, moreFiles, peer) => {
     // used once -- so it means "keep both" and core names each file itself (utils::suggest_rename).
     if (choice === 'rename' && !applyToAll) {
       let suggestion = suggestRename(name);
-      let newName = await showPrompt(`Send \u201c${name}\u201d as:`, suggestion);
+      let newName = await showPrompt(t('Send “{0}” as:', name), suggestion);
       if (newName === null || !newName.trim()) {
         return { choice: 'skip', newName: null, applyToAll: false };
       }
@@ -416,12 +419,13 @@ let showConflict = (name, identical, moreFiles, peer) => {
     let title = document.createElement('div');
     title.className = 'fork-info-title';
     title.innerText = peer
-      ? `${peer} already has this file`
-      : 'The other device already has this file';
+      ? t('{0} already has this file', peer)
+      : t('The other device already has this file');
     let body = document.createElement('div');
     body.className = 'fork-info-body';
-    body.innerText = `\u201c${name}\u201d is already there`
-      + (identical ? ', and it is identical to the one being sent.' : ', with different contents.');
+    body.innerText = identical
+      ? t('“{0}” is already there, and it is identical to the one being sent.', name)
+      : t('“{0}” is already there, with different contents.', name);
     box.appendChild(title);
     box.appendChild(body);
 
@@ -433,7 +437,7 @@ let showConflict = (name, identical, moreFiles, peer) => {
       applyAll = window.forkUI.switchInput(false, true);
       let text = document.createElement('span');
       text.className = 'fork-list-text';
-      text.innerText = 'Apply to every remaining file';
+      text.innerText = t('Apply to every remaining file');
       row.appendChild(window.forkUI.icon('file', 'view'));
       row.appendChild(text);
       row.appendChild(applyAll);
@@ -441,7 +445,7 @@ let showConflict = (name, identical, moreFiles, peer) => {
       // type in, so it becomes "keep both" with an automatic name.
       let hint = document.createElement('div');
       hint.className = 'fork-info-hint';
-      hint.innerText = 'Rename will add \u201c (copy)\u201d to each name.';
+      hint.innerText = t('Rename will add “ (copy)” to each name.');
       hint.style.display = 'none';
       applyAll.addEventListener('change', () => {
         hint.style.display = applyAll.checked ? '' : 'none';
@@ -458,8 +462,8 @@ let showConflict = (name, identical, moreFiles, peer) => {
     };
     // Three ways on and none of them the obvious one, so no pill is the main one. Overwrite
     // replaces a file on the other device, which makes it the destructive one: red.
-    for (let [label, choice] of [['Skip', 'skip'], ['Rename', 'rename'], ['Overwrite', 'overwrite']]) {
-      let button = window.forkUI.pill(label, { danger: choice === 'overwrite' });
+    for (let [label, choice] of [[N_('Skip'), 'skip'], [N_('Rename'), 'rename'], [N_('Overwrite'), 'overwrite']]) {
+      let button = window.forkUI.pill(t(label), { danger: choice === 'overwrite' });
       button.onclick = () => finish(choice);
       actions.appendChild(button);
     }
@@ -538,7 +542,7 @@ async function beginTransfer(filesSelected) {
   // paired transfers (lanes.js). Said here, before any picker or password dialog, rather
   // than after the user has answered them all -- the backend refuses the same start anyway.
   if (window.forkLanes?.active()) {
-    output('A transfer with a paired device is running or waiting. Hotspot and password transfers need the network to themselves — start this one when those have finished.');
+    output(t('A transfer with a paired device is running or waiting. Hotspot and password transfers need the network to themselves — start this one when those have finished.'));
     return;
   }
 
@@ -556,29 +560,29 @@ async function beginTransfer(filesSelected) {
   let interfaces = connectionMode === 'shared_network'
     ? await core.invoke('get_network_interfaces')
     : await core.invoke('get_wifi_interfaces');
-  let interfaceLabel = (iface) => iface.ip ? `${iface.name} (${iface.ip})` : `${iface.name} (no network)`;
+  let interfaceLabel = (iface) => iface.ip ? `${iface.name} (${iface.ip})` : t('{0} (no network)', iface.name);
   // console.log('interfaces:', interfaces);
   switch (interfaces.length) {
     case 0:
       if (connectionMode === 'shared_network') {
-        output('No connected network interfaces found. Connect to a network (WiFi or Ethernet) and try again.');
+        output(t('No connected network interfaces found. Connect to a network (WiFi or Ethernet) and try again.'));
       } else {
-        output('No WiFi interfaces found. Hotspot mode only works over WiFi.');
+        output(t('No WiFi interfaces found. Hotspot mode only works over WiFi.'));
       }
       return;
     case 1:
       chosen = interfaces[0];
-      output(`Using interface: ${interfaceLabel(chosen)}`);
+      output(t('Using interface: {0}', interfaceLabel(chosen)));
       break;
     default: {
       let labels = interfaces.map(interfaceLabel);
-      let choice = await showSelect('Select which network interface to use:', labels);
+      let choice = await showSelect(t('Select which network interface to use:'), labels);
       if (choice === null) {
-        output('Transfer cancelled.');
+        output(t('Transfer cancelled.'));
         return;
       }
       chosen = interfaces[choice];
-      output(`Using interface: ${interfaceLabel(chosen)}`);
+      output(t('Using interface: {0}', interfaceLabel(chosen)));
     }
   }
   wifiInterface = [chosen.name, chosen.guid];
@@ -587,10 +591,10 @@ async function beginTransfer(filesSelected) {
   if (connectionMode === 'shared_network') {
     let hasNetwork = await core.invoke('has_network_connection', { interface: wifiInterface });
     if (!hasNetwork) {
-      output('No active network connection found. Shared Network mode requires both devices to be on the same local network. Please connect to a network or use Hotspot mode.');
+      output(t('No active network connection found. Shared Network mode requires both devices to be on the same local network. Please connect to a network or use Hotspot mode.'));
       return;
     }
-    output('Network connection detected. Using Shared Network mode.');
+    output(t('Network connection detected. Using Shared Network mode.'));
   }
 
   // get files or folder
@@ -602,33 +606,33 @@ async function beginTransfer(filesSelected) {
           directory: true,
         });
         if (!folder) {
-          output('User cancelled.');
+          output(t('User cancelled.'));
           return;
         }
         selectedFiles = await core.invoke('expand_files', { paths: [folder] });
         if (!selectedFiles.length) {
-          output('Error: the selected directory is empty.');
+          output(t('Error: the selected directory is empty.'));
           return;
         }
       } else {
         await selectFiles();
         if (!selectedFiles) {
-          output('User cancelled.');
+          output(t('User cancelled.'));
           return;
         }
         if (!selectedFiles.length) {
-          output('Error: no readable files were selected.');
+          output(t('Error: no readable files were selected.'));
           return;
         }
       }
     } else if (selectedMode == 'receive') {
       await selectFolder();
       if (!selectedFolder) {
-        output('User cancelled.');
+        output(t('User cancelled.'));
         return;
       }
     } else {
-      output('Must select whether this device is sending or receiving.');
+      output(t('Must select whether this device is sending or receiving.'));
       return;
     }
   }
@@ -638,28 +642,28 @@ async function beginTransfer(filesSelected) {
   // a hang -- so name the action to take over there, and say plainly that we are waiting for it.
   // Mirrored in the Android app's beginTransferWithSelection().
   if (selectedMode == 'send' && selectedFiles && selectedFiles.length) {
-    output('\nFiles selected. Now on the OTHER device: choose Receive and pick the destination directory.');
-    output('This device will wait until the other device is ready.');
+    output('\n' + t('Files selected. Now on the OTHER device: choose Receive and pick the destination directory.'));
+    output(t('This device will wait until the other device is ready.'));
   } else if (selectedMode == 'receive' && selectedFolder) {
-    output('\nDestination directory selected. Now on the OTHER device: choose Send and pick the files to send.');
-    output('This device will wait until the other device is ready.');
+    output('\n' + t('Destination directory selected. Now on the OTHER device: choose Send and pick the files to send.'));
+    output(t('This device will wait until the other device is ready.'));
   }
 
   // shared network sender: files are chosen, now get the password from the receiving device.
   // with Bluetooth on there is nothing to ask for -- the receiver writes the password over BLE.
   if (connectionMode === 'shared_network' && selectedMode === 'send' && !usingBluetooth) {
-    let promptMessage = 'Enter the password displayed on the receiving device:';
+    let promptMessage = t('Enter the password displayed on the receiving device:');
     while (true) {
       password = await showPrompt(promptMessage);
       if (password === null) {
-        output('Transfer cancelled.');
+        output(t('Transfer cancelled.'));
         return;
       }
       password = password.trim();
       if (password.length >= 10) {
         break;
       }
-      promptMessage = 'Password must be at least 10 characters. Enter the password displayed on the receiving device:';
+      promptMessage = t('Password must be at least 10 characters. Enter the password displayed on the receiving device:');
     }
   }
 
@@ -667,18 +671,18 @@ async function beginTransfer(filesSelected) {
   // matches the shared-network prompt above so file selection is never gated on the
   // password (previously read from a box before the file dialog opened).
   if (await needPassword() && connectionMode !== 'shared_network') {
-    let promptMessage = 'Enter the password displayed on the other device:';
+    let promptMessage = t('Enter the password displayed on the other device:');
     while (true) {
       password = await showPrompt(promptMessage);
       if (password === null) {
-        output('Transfer cancelled.');
+        output(t('Transfer cancelled.'));
         return;
       }
       password = password.trim();
       if (password.length >= 8) {
         break;
       }
-      promptMessage = 'Password must be at least 8 characters. Enter the password displayed on the other device:';
+      promptMessage = t('Password must be at least 8 characters. Enter the password displayed on the other device:');
     }
   }
 
@@ -692,16 +696,16 @@ async function beginTransfer(filesSelected) {
       // the password rides under its own QR code, so there is nothing to dismiss before the
       // sender can scan or read it
       makeQRCode(password, password);
-      output(`Password: ${password}`);
-      output('Start the transfer on the sending device and scan the QR code, or enter the password shown beneath it.');
+      output(t('Password: {0}', password));
+      output(t('Start the transfer on the sending device and scan the QR code, or enter the password shown beneath it.'));
     } else if (selectedPeer === 'ios' || selectedPeer === 'android') {
-      output('\nStart the transfer on the other device and scan the QR code when prompted.');
+      output('\n' + t('Start the transfer on the other device and scan the QR code when prompted.'));
       makeQRCode(password);
     } else {
-      output(`Password: ${password}`);
+      output(t('Password: {0}', password));
       // not awaited: the transfer below must start without waiting for the dialog to be dismissed
       // fork: the theme's own dialog rather than the platform's message box
-      window.forkUI.alert('白い熊 魔法絨毯', `Start the transfer on the other device and enter this password when prompted:\n\n${password}`);
+      window.forkUI.alert('白い熊 魔法絨毯', t('Start the transfer on the other device and enter this password when prompted:') + `\n\n${password}`);
     }
   }
 
@@ -741,14 +745,14 @@ async function cancelTransfer() {
   // the transfer can take a while to come out of a blocking wifi or bluetooth call, so say so
   // and stop taking clicks rather than letting them pile up
   cancelButton.disabled = true;
-  cancelButton.innerText = 'Cancelling...';
+  cancelButton.innerText = t('Cancelling...');
   try {
     output(await core.invoke('cancel_transfer'));
   } catch (e) {
-    output(`Error cancelling transfer: ${e}`);
+    output(t('Error cancelling transfer: {0}', e));
   } finally {
     cancelButton.disabled = false;
-    cancelButton.innerText = 'Cancel Transfer';
+    cancelButton.innerText = t('Cancel Transfer');
     enableUi();
   }
 }
@@ -802,15 +806,15 @@ let updateBluetoothHint = () => {
     return;
   }
   if (usingBluetooth) {
-    hint.innerText = 'Bluetooth will carry the password: nothing to scan or type.';
+    hint.innerText = t('Bluetooth will carry the password: nothing to scan or type.');
   } else if (connectionMode !== 'shared_network') {
-    hint.innerText = 'No Bluetooth: one device shows a QR code and password when the transfer starts, and the other scans or types it.';
+    hint.innerText = t('No Bluetooth: one device shows a QR code and password when the transfer starts, and the other scans or types it.');
   } else if (selectedMode === 'send') {
-    hint.innerText = 'No Bluetooth: when the transfer starts, scan the QR code shown on the receiving device or type the password under it.';
+    hint.innerText = t('No Bluetooth: when the transfer starts, scan the QR code shown on the receiving device or type the password under it.');
   } else if (selectedMode === 'receive') {
-    hint.innerText = 'No Bluetooth: when the transfer starts, a QR code and password appear here for the sending device to scan or type.';
+    hint.innerText = t('No Bluetooth: when the transfer starts, a QR code and password appear here for the sending device to scan or type.');
   } else {
-    hint.innerText = 'No Bluetooth: the receiving device shows a QR code and password when the transfer starts, and the sending device scans or types it.';
+    hint.innerText = t('No Bluetooth: the receiving device shows a QR code and password when the transfer starts, and the sending device scans or types it.');
   }
 }
 
@@ -818,7 +822,7 @@ let modeChange = async (button) => {
   // fork: the two labels are customizable
   startButton.innerText = window.forkUI
     ? window.forkUI.startLabel(button)
-    : (button === 'receive' ? 'Select directory' : 'Select Files');
+    : (button === 'receive' ? t('Select directory') : t('Select Files'));
   document.getElementById('sendDirButton').style.display = button === 'send' ? '' : 'none';
   selectedMode = button;
   // after selectedMode is set, not before: refreshing first tested the mode we were leaving, which
@@ -901,7 +905,7 @@ let needPassword = async () => {
       showPassword = selectedPeer === 'windows' && selectedMode === 'send';
       break;
     default:
-      window.forkUI.alert('白い熊 魔法絨毯', 'Error in needPassword().');
+      window.forkUI.alert('白い熊 魔法絨毯', t('Error in needPassword().'));
   }
   return showPassword;
 }
@@ -1000,39 +1004,35 @@ window.modeChange = modeChange;
 window.peerChange = peerChange;
 window.connectionModeChange = connectionModeChange;
 
-const aboutMessage = `白い熊 魔法絨毯
-https://github.com/ShiroiKuma0/shiroikuma-mahojutan
+// The About text, a paragraph at a time; the two blocks of names, addresses and the upstream
+// copyright stay as they are written.
+const ABOUT_PARAGRAPHS = [
+  '白い熊 魔法絨毯\nhttps://github.com/ShiroiKuma0/shiroikuma-mahojutan',
+  N_('A personal fork of Flying Carpet, whose original author and copyright follow.'),
+  'https://flyingcarpet.spiegl.dev\nVersion: 10.0.6\ntheron@spiegl.dev\nCopyright (c) 2026, Theron Spiegl\nAll rights reserved.',
+  N_('白い熊 魔法絨毯 transfers files between two Android, iOS, Linux, macOS, and Windows devices over ad hoc WiFi. In Hotspot mode, no access point or shared network is required, just two WiFi cards in close range. Hotspot mode does not work from one Apple device (macOS or iOS) to another, because Apple no longer allows hotspots to be started programmatically: use Shared Network mode for those transfers.'),
+  N_('In Shared Network mode, both devices must be connected to the same network. No hotspot is created: the devices find each other on the network automatically. The receiving device generates the password either way, and the "Use Bluetooth" switch decides how the sending device gets it: with the switch off the receiver displays the password and its QR code, to be typed or scanned on the sender; with the switch on it is handed over Bluetooth and there is nothing to type or scan.'),
+  N_('INSTRUCTIONS'),
+  N_('Turn Bluetooth on or off on both devices. If one side fails to initialize Bluetooth or has it turned off, the other side must disable the "Use Bluetooth" switch in 白い熊 魔法絨毯.'),
+  N_('Select Sending on one device and Receiving on the other. If not using Bluetooth, select the operating system of the other device. Click the "Start Transfer" button on each device. On the sending device, select the files or directory to send. On the receiving device, select the directory in which to receive files. (To send a directory, check "Send Directory" before clicking "Start Transfer", or drag the directory onto the window. A directory you send is recreated inside the destination directory on the receiving device, with its contents inside.)'),
+  N_('If using Bluetooth, confirm the 6-digit PIN on each side. The WiFi connection will be configured automatically. If not using Bluetooth, you will need to scan a QR code or type in a password.'),
+  N_('If prompted to join a WiFi network or modify WiFi settings, say Allow. On Windows you may have to grant permission to add a firewall rule. On macOS you may have to grant location permissions, which Apple requires to scan for WiFi networks. 白い熊 魔法絨毯 does not read or collect your location, nor any other data.'),
+  N_('TROUBLESHOOTING'),
+  N_('Disable any VPN on both devices.'),
+  N_('If using Bluetooth fails, try manually unpairing the devices from one another and starting a new transfer.'),
+  N_('If sending from macOS to Linux, you must first initiate pairing from the macOS System Settings > Bluetooth menu. Otherwise, disable Bluetooth on both sides and enter the password manually when prompted.'),
+  N_('白い熊 魔法絨毯 may make multiple attempts to join the other device\'s hotspot.'),
+  N_('Licensed under the GPL3: https://www.gnu.org/licenses/gpl-3.0.html#license-text'),
+];
 
-A personal fork of Flying Carpet, whose original author and copyright follow.
+function aboutText() {
+  return ABOUT_PARAGRAPHS.map((paragraph) => t(paragraph)).join('\n\n');
+}
+window.forkAboutText = aboutText;
 
-https://flyingcarpet.spiegl.dev
-Version: 10.0.6
-theron@spiegl.dev
-Copyright (c) 2026, Theron Spiegl
-All rights reserved.
-
-白い熊 魔法絨毯 transfers files between two Android, iOS, Linux, macOS, and Windows devices over ad hoc WiFi. In Hotspot mode, no access point or shared network is required, just two WiFi cards in close range. Hotspot mode does not work from one Apple device (macOS or iOS) to another, because Apple no longer allows hotspots to be started programmatically: use Shared Network mode for those transfers.
-
-In Shared Network mode, both devices must be connected to the same network. No hotspot is created: the devices find each other on the network automatically. The receiving device generates the password either way, and the "Use Bluetooth" switch decides how the sending device gets it: with the switch off the receiver displays the password and its QR code, to be typed or scanned on the sender; with the switch on it is handed over Bluetooth and there is nothing to type or scan.
-
-INSTRUCTIONS
-
-Turn Bluetooth on or off on both devices. If one side fails to initialize Bluetooth or has it turned off, the other side must disable the "Use Bluetooth" switch in 白い熊 魔法絨毯.
-
-Select Sending on one device and Receiving on the other. If not using Bluetooth, select the operating system of the other device. Click the "Start Transfer" button on each device. On the sending device, select the files or directory to send. On the receiving device, select the directory in which to receive files. (To send a directory, check "Send Directory" before clicking "Start Transfer", or drag the directory onto the window. A directory you send is recreated inside the destination directory on the receiving device, with its contents inside.)
-
-If using Bluetooth, confirm the 6-digit PIN on each side. The WiFi connection will be configured automatically. If not using Bluetooth, you will need to scan a QR code or type in a password.
-
-If prompted to join a WiFi network or modify WiFi settings, say Allow. On Windows you may have to grant permission to add a firewall rule. On macOS you may have to grant location permissions, which Apple requires to scan for WiFi networks. 白い熊 魔法絨毯 does not read or collect your location, nor any other data.
-
-TROUBLESHOOTING
-
-Disable any VPN on both devices.
-
-If using Bluetooth fails, try manually unpairing the devices from one another and starting a new transfer.
-
-If sending from macOS to Linux, you must first initiate pairing from the macOS System Settings > Bluetooth menu. Otherwise, disable Bluetooth on both sides and enter the password manually when prompted.
-
-白い熊 魔法絨毯 may make multiple attempts to join the other device's hotspot.
-
-Licensed under the GPL3: https://www.gnu.org/licenses/gpl-3.0.html#license-text`
+// A new language: the lines this page sets itself. The log keeps what it already said.
+onLanguageChange(() => {
+  updateBluetoothHint();
+  refreshLastDirButton();
+  if (cancelButton && transferState !== 'cancelling') cancelButton.innerText = t('Cancel Transfer');
+});

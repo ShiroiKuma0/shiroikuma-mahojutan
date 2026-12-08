@@ -64,16 +64,14 @@ object DevicesSheet {
             box.addView(ForkDialog.spacer(context, 8))
             box.addView(divider(context))
             box.addView(ForkDialog.spacer(context, 10))
-            box.addView(heading(context, "Paired devices", 16f))
+            box.addView(heading(context, str(R.string.pair_sheet_paired_devices), 16f))
             box.addView(underline(context, box))
 
             if (!controller.isPaired) {
                 box.addView(
                     ForkDialog.label(
                         context,
-                        "Pair two devices once — show a code on either one, scan or type it "
-                            + "on the other. After that, sending is one tap and there is "
-                            + "nothing to do on the device receiving.",
+                        str(R.string.pair_sheet_intro),
                         13f,
                         color = Roles.color(context, "sheet.hint"),
                     )
@@ -134,12 +132,12 @@ object DevicesSheet {
         controller: PairedController,
         refresh: () -> Unit,
     ) {
-        box.addView(heading(context, "This device", 16f))
+        box.addView(heading(context, str(R.string.pair_sheet_this_device), 16f))
         box.addView(underline(context, box))
         // Coloured from the dialog's text-field roles when it joins the box (Theme.watch).
         val nameField = EditText(context).apply {
             setText(controller.pairing.name)
-            hint = "Device name"
+            hint = str(R.string.pair_rename_hint)
             setSingleLine()
             // Written on every keystroke rather than on a Done key, because the sheet can be
             // dismissed by tapping outside it and a name typed but not committed would be
@@ -151,9 +149,9 @@ object DevicesSheet {
             ForkDialog.label(
                 context,
                 if (controller.pairing.shouldServe) {
-                    "Listening on port $PRESENCE_PORT while this app is open."
+                    str(R.string.pair_sheet_listening, PRESENCE_PORT)
                 } else {
-                    "Not paired with anything yet."
+                    str(R.string.pair_sheet_not_paired)
                 },
                 12f,
                 color = Roles.color(context, "sheet.hint"),
@@ -207,13 +205,13 @@ object DevicesSheet {
             )
         )
         val state = when {
-            fresh && peer.lastIp != null -> "● on this network — ${peer.lastIp}"
-            peer.lastIp != null -> "○ ${whenSeen(peer.lastSeen)} at ${peer.lastIp}"
+            fresh && peer.lastIp != null -> "● " + str(R.string.pair_sheet_on_network, peer.lastIp)
+            peer.lastIp != null -> "○ " + str(R.string.pair_sheet_seen_at, whenSeen(peer.lastSeen), peer.lastIp)
             else -> "○ ${whenSeen(peer.lastSeen)}"
         }
         column.addView(
             ForkDialog.label(
-                context, "${peer.os.ifEmpty { "not yet heard from" }} · $state", 12f,
+                context, "${peer.os.ifEmpty { str(R.string.pair_sheet_not_heard) }} · $state", 12f,
                 // Within reach right now: the "it worked" colour. Otherwise a status line.
                 color = if (fresh && peer.lastIp != null) Roles.success(context)
                 else Roles.color(context, "sheet.secondary"),
@@ -227,8 +225,8 @@ object DevicesSheet {
         column.addView(
             ForkDialog.label(
                 context,
-                (peer.receiveDir?.let { "Receives into ${directoryName(context, it)}" }
-                    ?: "No directory set — transfers from this device will be refused") + "  ›",
+                (peer.receiveDir?.let { str(R.string.pair_sheet_receives_into, directoryName(context, it)) }
+                    ?: str(R.string.pair_sheet_no_directory)) + "  ›",
                 12f,
                 color = if (unset) warning else Roles.color(context, "sheet.pill.text"),
             ).apply {
@@ -255,7 +253,7 @@ object DevicesSheet {
         )
         column.addView(
             ForkDialog.label(
-                context, "Tap to send · hold to rename, move or forget", 11f,
+                context, str(R.string.pair_sheet_row_hint), 11f,
                 color = Roles.color(context, "sheet.hint"),
             )
         )
@@ -263,7 +261,7 @@ object DevicesSheet {
             column.addView(
                 ForkDialog.label(
                     context,
-                    "Set not to accept transfers from this device without asking",
+                    str(R.string.pair_sheet_asks_first),
                     12f,
                     color = warning,
                 )
@@ -302,14 +300,14 @@ object DevicesSheet {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        bar.addView(ForkDialog.pill(context, "Close") { dialog.dismiss() })
+        bar.addView(ForkDialog.pill(context, str(R.string.pair_close)) { dialog.dismiss() })
         bar.addView(
             View(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
             }
         )
         bar.addView(
-            ForkDialog.pill(context, "Look again") {
+            ForkDialog.pill(context, str(R.string.pair_sheet_look_again)) {
                 (activity as? LifecycleOwner)?.lifecycleScope?.launch {
                     controller.scan()
                     refresh()
@@ -322,7 +320,7 @@ object DevicesSheet {
             }
         )
         bar.addView(
-            ForkDialog.pill(context, "Pair new device", main = true) {
+            ForkDialog.pill(context, str(R.string.pair_sheet_pair_new), main = true) {
                 showPairChoices(activity, controller, dialog, refresh)
             }.apply { ForkDialog.icon(this, Icons.Icon.ADD, IconRole.CONNECT) }
         )
@@ -341,9 +339,9 @@ object DevicesSheet {
         // other scans or types it, and a third pairing never touches the first.
         ForkMenu.show(
             activity,
-            "Pair a device",
+            str(R.string.pair_pair_a_device),
             listOf(
-                ForkMenu.Action("Show my code", Icons.Icon.QR, IconRole.SHARE, opens = true) {
+                ForkMenu.Action(str(R.string.pair_show_my_code), Icons.Icon.QR, IconRole.SHARE, opens = true) {
                     val uri = controller.pairing.newCode()
                     // Started before the code goes up, not after: the scanning device
                     // introduces itself the moment it has the key, and nothing answers a
@@ -353,18 +351,18 @@ object DevicesSheet {
                     showPairCode(activity, uri) { refresh() }
                     refresh()
                 },
-                ForkMenu.Action("Scan a code", Icons.Icon.CAMERA, IconRole.CONNECT, opens = true) {
+                ForkMenu.Action(str(R.string.pair_scan_code), Icons.Icon.CAMERA, IconRole.CONNECT, opens = true) {
                     // Closed before the camera opens, because the scanner's result reopens
                     // this sheet — leaving it up would stack a second one over the first,
                     // and the fresh list would be hidden behind the stale one.
                     sheet.dismiss()
                     (activity as? MainActivity)?.scanPairingCode()
                 },
-                ForkMenu.Action("Type a code", Icons.Icon.KEYBOARD, IconRole.MESSAGE, opens = true) {
+                ForkMenu.Action(str(R.string.pair_type_code), Icons.Icon.KEYBOARD, IconRole.MESSAGE, opens = true) {
                     typePairCode(activity, controller, refresh)
                 },
             ),
-            cancelLabel = "Cancel",
+            cancelLabel = str(R.string.pair_cancel),
         )
     }
 
@@ -375,12 +373,11 @@ object DevicesSheet {
         val light = Roles.color(context, "sheet.qr.light")
         val dark = Roles.color(context, "sheet.qr.dark")
         val box = ForkDialog.box(context)
-        box.addView(ForkDialog.heading(context, "Pair a device"))
+        box.addView(ForkDialog.heading(context, str(R.string.pair_pair_a_device)))
         box.addView(
             ForkDialog.note(
                 context,
-                "On the other device, open Devices ＋ → Pair and scan this code — or type "
-                    + "what is underneath it. The two are paired the moment it answers.",
+                str(R.string.pair_code_note),
             )
         )
         box.addView(ForkDialog.spacer(context, 12))
@@ -413,7 +410,7 @@ object DevicesSheet {
         box.addView(
             ForkDialog.label(
                 context,
-                "Whoever uses this code first becomes paired with this phone. Show it, don’t send it.",
+                str(R.string.pair_code_warning),
                 12f,
                 color = Roles.warning(context),
             )
@@ -422,7 +419,7 @@ object DevicesSheet {
 
         val dialog = ForkDialog.wrap(context, box)
         val bar = LinearLayout(context).apply { gravity = Gravity.END }
-        bar.addView(ForkDialog.pill(context, "Done", main = true) { dialog.dismiss() })
+        bar.addView(ForkDialog.pill(context, str(R.string.pair_done), main = true) { dialog.dismiss() })
         box.addView(bar)
         // The other device is found by answering its probe while this is on screen, so the
         // list underneath is out of date by the time the code is put away.
@@ -437,42 +434,39 @@ object DevicesSheet {
     ) {
         val context = activity
         val box = ForkDialog.box(context)
-        box.addView(ForkDialog.heading(context, "Type a code"))
+        box.addView(ForkDialog.heading(context, str(R.string.pair_type_code)))
         box.addView(
             ForkDialog.note(
                 context,
-                "Type the 78 characters shown under the QR code on the other device. Spaces "
-                    + "and capitals do not matter.",
+                str(R.string.pair_type_note),
             )
         )
         // Coloured from the dialog's text-field roles when it joins the box (Theme.watch).
-        val field = EditText(context).apply { hint = "Pairing code" }
+        val field = EditText(context).apply { hint = str(R.string.pair_type_hint) }
         box.addView(field)
         box.addView(ForkDialog.spacer(context, 12))
 
         val dialog = ForkDialog.wrap(context, box)
         val bar = LinearLayout(context).apply { gravity = Gravity.END }
         bar.addView(
-            ForkDialog.pill(context, "Cancel") { dialog.dismiss() }.apply {
+            ForkDialog.pill(context, str(R.string.pair_cancel)) { dialog.dismiss() }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { marginEnd = ForkDialog.dp(context, 10) }
             }
         )
         bar.addView(
-            ForkDialog.pill(context, "Pair", main = true) {
+            ForkDialog.pill(context, str(R.string.pair_pair), main = true) {
                 val text = field.text.toString()
                 val parsed = parsePairUri(text)
                 if (parsed == null) {
                     ForkDialog.alert(
                         context,
-                        "That is not a pairing code",
+                        str(R.string.pair_bad_code_title),
                         if (isOldPairUri(text)) {
-                            "That code is from an older version of this app. Update the app on " +
-                                "the other device and show the code again."
+                            str(R.string.pair_bad_code_old)
                         } else {
-                            "A pairing code is 78 characters. Check it against the one shown " +
-                                "under the QR code on the other device."
+                            str(R.string.pair_bad_code_length)
                         },
                     )
                     return@pill
@@ -500,13 +494,13 @@ object DevicesSheet {
     }
 
     internal fun whenSeen(seconds: Long): String {
-        if (seconds == 0L) return "never seen on a network"
+        if (seconds == 0L) return str(R.string.pair_seen_never)
         val ago = System.currentTimeMillis() / 1000 - seconds
         return when {
-            ago < 60 -> "seen just now"
-            ago < 3600 -> "seen ${ago / 60} min ago"
-            ago < 86400 -> "seen ${ago / 3600} h ago"
-            else -> "seen ${ago / 86400} days ago"
+            ago < 60 -> str(R.string.pair_seen_now)
+            ago < 3600 -> str(R.string.pair_seen_minutes, ago / 60)
+            ago < 86400 -> str(R.string.pair_seen_hours, ago / 3600)
+            else -> plural(R.plurals.pair_seen_days, (ago / 86400).toInt(), ago / 86400)
         }
     }
 

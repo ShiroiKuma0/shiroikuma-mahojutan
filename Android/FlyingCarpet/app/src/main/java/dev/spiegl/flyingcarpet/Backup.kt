@@ -30,18 +30,28 @@ import java.util.zip.ZipOutputStream
 // progress callback, so the Export/Import panel (ExportImport.kt) and the automation receiver
 // (StateExportReceiver.kt) are two thin callers of one implementation, never two copies of it.
 
-/** One independently selectable part of a backup. [id] is both the `items` id and the ZIP entry stem. */
-enum class Cat(val id: String, val label: String) {
+/**
+ * One independently selectable part of a backup. [id] is both the `items` id and the ZIP entry
+ * stem. [label] is the English name the automation contract reports to the sister apps; [titleRes]
+ * is what 白い熊 reads on the Export / Import panel, in the app's language.
+ */
+enum class Cat(val id: String, val label: String, private val titleRes: Int) {
     // Every colour role outside the UI page itself is stored beside the main screen's keys, so
     // this category carries the dialogs', menus', sheets', lanes', icon and warning roles too.
-    APPEARANCE("appearance", "Appearance — main screen, dialogs, menus, icons"),
+    APPEARANCE("appearance", "Appearance — main screen, dialogs, menus, icons", R.string.ui_e_cat_appearance),
     // "page.*": the page's own look, and its arrangement (section order, what is unfolded).
-    PAGE("page", "Appearance — this UI page and its arrangement"),
-    FONTS("fonts", "Imported fonts"),
+    PAGE("page", "Appearance — this UI page and its arrangement", R.string.ui_e_cat_page),
+    FONTS("fonts", "Imported fonts", R.string.ui_e_cat_fonts),
     ;
+
+    fun title(context: Context): String = AppLanguage.localized(context).getString(titleRes)
 
     companion object {
         fun byId(id: String): Cat? = values().firstOrNull { it.id == id }
+
+        /** A failed category as [BackupResult.errors] names it (its [label]), in the app's language. */
+        fun titleOf(context: Context, label: String): String =
+            values().firstOrNull { it.label == label }?.title(context) ?: label
     }
 }
 
@@ -57,7 +67,7 @@ object Backup {
     private const val MANIFEST = "manifest.json"
 
     // Both halves of the fork — this app and the Tauri desktop app — write `shiroikuma-mahojutan_*.zip`
-    // (the family name convention keys off the repo name, which they share), so a folder synced
+    // (the family name convention keys off the repo name, which they share), so a directory synced
     // between the two holds both kinds. The values inside differ per platform (an Android colour is
     // an ARGB Int, a desktop one is "#rrggbb"), so the manifest says which app wrote the file and an
     // import of the other kind is refused with a message rather than silently corrupting settings.
@@ -71,10 +81,10 @@ object Backup {
     /** Where imported/added .ttf/.otf files live, and where a restored one is written back to. */
     fun fontsDir(context: Context): File = File(context.filesDir, "fonts")
 
-    // ── The export folder (device-local, never exported) ──────────────────────────────────────
+    // ── The export directory (device-local, never exported) ──────────────────────────────────────
     // Its own SharedPreferences file: the backup engine dumps "shiroikuma_ui" and nothing else, so
-    // the folder 白い熊 picked on THIS phone can never travel inside a backup and overwrite the
-    // folder on another one.
+    // the directory 白い熊 picked on THIS phone can never travel inside a backup and overwrite the
+    // directory on another one.
     private const val LOCAL_PREFS = "mahojutan_local"
     private const val KEY_EXPORT_DIR = "export_dir"
 
@@ -88,7 +98,7 @@ object Backup {
         localPrefs(context).edit().putString(KEY_EXPORT_DIR, path.trim()).apply()
     }
 
-    /** Our backups in the configured folder, newest first. */
+    /** Our backups in the configured directory, newest first. */
     fun listBackups(context: Context): List<File> {
         val dir = exportDir(context)?.let { File(it) } ?: return emptyList()
         if (!dir.isDirectory) return emptyList()
@@ -100,7 +110,7 @@ object Backup {
     fun exportFileName(now: Long = System.currentTimeMillis()): String =
         EXPORT_PREFIX + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(now)) + ".zip"
 
-    /** Ours, and only ours: 白い熊 keeps every app's backups in one folder, so filter by the prefix. */
+    /** Ours, and only ours: 白い熊 keeps every app's backups in one directory, so filter by the prefix. */
     fun isBackupFileName(name: String): Boolean =
         name.startsWith(EXPORT_PREFIX) && name.endsWith(".zip")
 
@@ -142,7 +152,7 @@ object Backup {
                         Cat.FONTS -> writeFonts(context, zip)
                     }
                     included.add(cat.id)
-                    lines.add("${cat.label}: $count")
+                    lines.add(AppLanguage.localized(context).getString(R.string.ui_e_count, cat.title(context), count))
                 } catch (e: Exception) {
                     errors.add(cat.label)
                 }
@@ -232,7 +242,7 @@ object Backup {
         val manifest = files[MANIFEST]?.let { runCatching { JSONObject(String(it, Charsets.UTF_8)) }.getOrNull() }
         val platform = manifest?.optString("platform").orEmpty()
         require(platform.isEmpty() || platform == PLATFORM) {
-            "this backup was written by the $platform app, not the Android one"
+            AppLanguage.localized(context).getString(R.string.ui_e_wrong_platform, platform)
         }
         val lines = mutableListOf<String>()
         val errors = mutableListOf<String>()
@@ -250,7 +260,7 @@ object Backup {
                         restoreFonts(context, files)
                     }
                 }
-                lines.add("${cat.label}: $count")
+                lines.add(AppLanguage.localized(context).getString(R.string.ui_e_count, cat.title(context), count))
             } catch (e: Exception) {
                 errors.add(cat.label)
             }

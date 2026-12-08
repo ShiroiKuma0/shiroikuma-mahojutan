@@ -167,23 +167,23 @@ where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let params = NOISE_PARAMS.parse().map_err(|e| FCError {
-        message: format!("Invalid Noise parameters: {}", e),
+        message: trf!("Invalid Noise parameters: {}", "Noise のパラメーターが不正です: {}", e),
     })?;
     let builder = snow::Builder::new(params)
         .prologue(prologue)
         .map_err(|e| FCError {
-            message: format!("Noise builder error: {}", e),
+            message: trf!("Noise builder error: {}", "Noise の準備でエラー: {}", e),
         })?
         .psk(0, psk)
         .map_err(|e| FCError {
-            message: format!("Noise builder error: {}", e),
+            message: trf!("Noise builder error: {}", "Noise の準備でエラー: {}", e),
         })?;
     let mut hs = match role {
         Role::Initiator => builder.build_initiator(),
         Role::Responder => builder.build_responder(),
     }
     .map_err(|e| FCError {
-        message: format!("Noise handshake init error: {}", e),
+        message: trf!("Noise handshake init error: {}", "Noise のハンドシェイクを始められません: {}", e),
     })?;
 
     let mut buf = vec![0u8; MAX_NOISE_MESSAGE];
@@ -191,31 +191,31 @@ where
         Role::Initiator => {
             // -> psk, e
             let n = hs.write_message(&[], &mut buf).map_err(|e| FCError {
-                message: format!("Noise write error: {}", e),
+                message: trf!("Noise write error: {}", "Noise の書き込みエラー: {}", e),
             })?;
             write_frame(&mut inner, &buf[..n]).await?;
             // <- e, ee
             let msg = read_frame(&mut inner).await?;
             hs.read_message(&msg, &mut buf).map_err(|_| FCError {
-                message: "Could not establish a secure connection. Check that the password matches on both devices. (This can also mean the connection was tampered with.)".to_string(),
+                message: crate::i18n::tr("Could not establish a secure connection. Check that the password matches on both devices. (This can also mean the connection was tampered with.)", "安全な接続を確立できませんでした。両方の端末のパスワードが同じか確かめてください。（接続が改ざんされた場合にも、こうなることがあります。）").to_string(),
             })?;
         }
         Role::Responder => {
             // -> psk, e
             let msg = read_frame(&mut inner).await?;
             hs.read_message(&msg, &mut buf).map_err(|_| FCError {
-                message: "Could not establish a secure connection. Check that the password matches on both devices. (This can also mean the connection was tampered with.)".to_string(),
+                message: crate::i18n::tr("Could not establish a secure connection. Check that the password matches on both devices. (This can also mean the connection was tampered with.)", "安全な接続を確立できませんでした。両方の端末のパスワードが同じか確かめてください。（接続が改ざんされた場合にも、こうなることがあります。）").to_string(),
             })?;
             // <- e, ee
             let n = hs.write_message(&[], &mut buf).map_err(|e| FCError {
-                message: format!("Noise write error: {}", e),
+                message: trf!("Noise write error: {}", "Noise の書き込みエラー: {}", e),
             })?;
             write_frame(&mut inner, &buf[..n]).await?;
         }
     }
 
     let transport = hs.into_transport_mode().map_err(|e| FCError {
-        message: format!("Noise transport error: {}", e),
+        message: trf!("Noise transport error: {}", "Noise の転送エラー: {}", e),
     })?;
     Ok(EncryptedStream::new(inner, transport))
 }
@@ -223,7 +223,7 @@ where
 // Handshake messages use the same u16-length framing as the record layer.
 async fn write_frame<S: AsyncWrite + Unpin>(inner: &mut S, msg: &[u8]) -> Result<(), FCError> {
     let len = u16::try_from(msg.len()).map_err(|_| FCError {
-        message: "Noise handshake message too large".to_string(),
+        message: crate::i18n::tr("Noise handshake message too large", "Noise のハンドシェイクのメッセージが大きすぎます").to_string(),
     })?;
     inner.write_all(&len.to_be_bytes()).await?;
     inner.write_all(msg).await?;

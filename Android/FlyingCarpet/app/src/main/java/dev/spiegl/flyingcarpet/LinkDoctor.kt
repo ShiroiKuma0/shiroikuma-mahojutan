@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -74,15 +75,18 @@ data class LinkState(
     /** "sktx is receiving from the access point on a 20 MHz channel at 172 Mbit/s, …" */
     fun sentence(peerName: String, phoneSending: Boolean): String {
         val hop = hop(phoneSending)
-        val doing = if (phoneSending) "receiving from the access point" else "sending to the access point"
-        return "$peerName is $doing on a ${hop.mhz} MHz channel at ${mbit(hop.mbps)}, " +
-            "while the network runs on $channelMhz MHz."
+        return str(
+            if (phoneSending) R.string.pair_link_sentence_receiving else R.string.pair_link_sentence_sending,
+            peerName, hop.mhz, mbit(hop.mbps), channelMhz,
+        )
     }
 
     /** The whole reading on one line, for the small print under the sentence. */
     fun details(): String =
-        "Network $channelMhz MHz  ·  receives ${mbit(rx.mbps)} on ${rx.mhz} MHz  ·  " +
-            "sends ${mbit(tx.mbps)} on ${tx.mhz} MHz  ·  signal ${signal.toString().replace('-', '−')} dBm"
+        str(
+            R.string.pair_link_details, channelMhz, mbit(rx.mbps), rx.mhz, mbit(tx.mbps), tx.mhz,
+            signal.toString().replace('-', '−'),
+        )
 
     companion object {
         fun mbit(mbps: Double): String = String.format(Locale.US, "%.0f Mbit/s", mbps)
@@ -116,7 +120,7 @@ data class PhoneLink(val txMbps: Double, val rxMbps: Double)
 
 /** What file data can expect of a link, in MB/s. A range, because that is all it honestly is. */
 data class SpeedRange(val low: Double, val high: Double) {
-    override fun toString(): String = "about ${speed(low)}–${speed(high)} MB/s"
+    override fun toString(): String = str(R.string.pair_speed_range, speed(low), speed(high))
 
     companion object {
         fun speed(mbPerSec: Double): String =
@@ -144,21 +148,23 @@ fun linkAllows(firstHopMbps: Double, secondHopMbps: Double): SpeedRange? {
  * The one sentence under the figures. [now] and [best] are MB/s; [now] is null when no
  * transfer is running, [best] when these two have never finished one in this direction.
  */
-fun speedVerdict(now: Double?, allows: SpeedRange?, best: Double?, name: String): String = when {
-    allows == null -> "The rates of the link could not be read."
+fun speedVerdict(now: Double?, allows: SpeedRange?, best: Double?, name: String): String =
+    str(speedVerdictRes(now, allows, best), name)
+
+/** Which sentence [speedVerdict] says, as its string resource; each may name the device as %1$s. */
+@StringRes
+fun speedVerdictRes(now: Double?, allows: SpeedRange?, best: Double?): Int = when {
+    allows == null -> R.string.pair_verdict_unreadable
     // The rates are those of the last frames each radio saw. A transfer plainly outrunning
     // them means they are old, and nothing should be concluded from them.
-    now != null && now > 1.5 * allows.high ->
-        "The transfer is moving faster than these rates allow, so the reading is stale. Check again in a moment."
-    now != null && now < 0.6 * allows.low ->
-        "The link could carry more. The brake is elsewhere — storage, or a busy device."
+    now != null && now > 1.5 * allows.high -> R.string.pair_verdict_stale
+    now != null && now < 0.6 * allows.low -> R.string.pair_verdict_elsewhere
     best != null && allows.high < 0.6 * best ->
-        if (now != null) "The Wi-Fi link is the brake. Reconnecting $name’s Wi-Fi may help."
-        else "The Wi-Fi link is slower than it has been. Reconnecting $name’s Wi-Fi may help."
-    best != null && now != null && now >= 0.85 * best -> "This is as fast as these two have gone."
-    best == null -> "No earlier transfer to compare with."
-    now != null -> "The transfer is running at what the link gives."
-    else -> "The link is about as good as it has been."
+        if (now != null) R.string.pair_verdict_brake else R.string.pair_verdict_slower
+    best != null && now != null && now >= 0.85 * best -> R.string.pair_verdict_fastest
+    best == null -> R.string.pair_verdict_nothing_to_compare
+    now != null -> R.string.pair_verdict_running_at_link
+    else -> R.string.pair_verdict_as_good
 }
 
 /**
@@ -294,7 +300,8 @@ object LinkDoctor {
             now = totals?.recentRate?.let { it / 1_000_000.0 },
             progress = totals?.let { t ->
                 val total = t.totalBytes
-                makeSizeReadable(t.moved) + if (total != null && total > 0) " of ${makeSizeReadable(total)}" else ""
+                if (total != null && total > 0) str(R.string.pair_progress_of, makeSizeReadable(t.moved), makeSizeReadable(total))
+                else makeSizeReadable(t.moved)
             },
         )
     }
@@ -335,20 +342,20 @@ object LinkDoctor {
         val controller = controller ?: return
         if (stage.value != null) return
         val name = subject.name
-        stage.value = LinkStage.Working(subject, "Speed check — $name", "Reading $name’s Wi-Fi…")
+        stage.value = LinkStage.Working(subject, str(R.string.pair_speed_title, name), str(R.string.pair_reading_wifi, name))
         scope.launch {
             val state = controller.linkStatus(subject.peer)
             stage.value = when {
                 state == null -> LinkStage.Failed(
                     subject,
-                    "$name did not answer",
-                    "It has to be on this network with the app open, on build 10.0.6+092 or later.",
+                    str(R.string.pair_no_answer_title, name),
+                    str(R.string.pair_no_answer_text),
                     retry = false,
                 )
                 !state.wifi -> LinkStage.Failed(
                     subject,
-                    "$name is not on Wi-Fi",
-                    "It is connected by cable or not at all, so there is no Wi-Fi link to read.",
+                    str(R.string.pair_not_on_wifi_title, name),
+                    str(R.string.pair_not_on_wifi_text),
                     retry = false,
                 )
                 else -> LinkStage.Check(subject, reading(subject, state), automatic = false)
@@ -393,12 +400,12 @@ object LinkDoctor {
         val controller = controller ?: return close()
         val peer = subject.peer
         val name = subject.name
-        val title = "Reconnecting $name’s Wi-Fi"
-        val note = "This takes about a quarter of a minute."
+        val title = str(R.string.pair_reconnecting_title, name)
+        val note = str(R.string.pair_reconnect_note)
         // The transfer cannot survive its far end leaving the network, so it is ended here,
         // in words, rather than left to die of a closed socket a few seconds later.
         subject.lane?.cancel()
-        stage.value = LinkStage.Working(subject, title, "Asking $name to reconnect…", note)
+        stage.value = LinkStage.Working(subject, title, str(R.string.pair_asking_reconnect, name), note)
         scope.launch {
             // A moment for the PC to notice the cut before it is asked.
             delay(900)
@@ -410,13 +417,13 @@ object LinkDoctor {
             if (!reply.ok) {
                 stage.value = LinkStage.Failed(
                     subject,
-                    "$name was not reconnected",
-                    reply.error ?: "$name did not answer. Check that the app is open on it.",
+                    str(R.string.pair_not_reconnected_title, name),
+                    reply.error ?: str(R.string.pair_not_reconnected_text, name),
                     retry = true,
                 )
                 return@launch
             }
-            stage.value = LinkStage.Working(subject, title, "Waiting for $name to come back…", note)
+            stage.value = LinkStage.Working(subject, title, str(R.string.pair_waiting_back, name), note)
             delay(6000)
             var state: LinkState? = null
             var attempts = 0
@@ -432,7 +439,7 @@ object LinkDoctor {
             if (state != null) {
                 // Once more after a breath: the first answer is read off the link's first few
                 // frames, and the second is the one the verdict should rest on.
-                stage.value = LinkStage.Working(subject, title, "Checking the channel…", note)
+                stage.value = LinkStage.Working(subject, title, str(R.string.pair_checking_channel), note)
                 delay(2000)
                 controller.linkStatus(peer)?.takeIf { it.wifi }?.let { state = it }
             }
@@ -441,14 +448,14 @@ object LinkDoctor {
             stage.value = when {
                 result == null -> LinkStage.Failed(
                     subject,
-                    "$name did not come back",
-                    "It did not answer within a minute of reconnecting. Check its Wi-Fi, then send again.",
+                    str(R.string.pair_not_back_title, name),
+                    str(R.string.pair_not_back_text),
                     retry = false,
                 )
                 sending != null && result.isNarrowFor(sending) -> LinkStage.Failed(
                     subject,
-                    "Still on a narrow channel",
-                    result.sentence(name, sending) + " Reconnecting did not change it.",
+                    str(R.string.pair_still_narrow_title),
+                    str(R.string.pair_still_narrow_text, result.sentence(name, sending)),
                     retry = true,
                     details = result.details(),
                 )
@@ -475,8 +482,8 @@ object LinkDoctor {
             if (!reply.ok) {
                 stage.value = LinkStage.Failed(
                     LinkSubject(current, null),
-                    "Could not restart the transfer",
-                    reply.error ?: "${subject.name} did not answer. Send the files again from ${subject.name}.",
+                    str(R.string.pair_no_restart_title),
+                    reply.error ?: str(R.string.pair_no_restart_text, subject.name),
                     retry = false,
                 )
             }
@@ -537,34 +544,36 @@ private class LinkDialogs(private val activity: AppCompatActivity) {
         fun bestText(phoneSending: Boolean): String =
             best(phoneSending)?.let { (speed, date) ->
                 SpeedRange.speed(speed) + " MB/s" + if (date.isNotEmpty()) "  ($date)" else ""
-            } ?: "none yet"
-        fun way(phoneSending: Boolean) = if (phoneSending) "phone → $name" else "$name → phone"
+            } ?: str(R.string.pair_fig_none_yet)
+        fun way(phoneSending: Boolean) = str(
+            if (phoneSending) R.string.pair_way_phone_to else R.string.pair_way_to_phone, name
+        )
 
         box.addView(ForkDialog.spacer(activity, top))
         val sending = subject.sending
         if (sending != null) {
             val now = reading.now.takeIf { showNow }
             if (showNow) {
-                box.addView(figure("Now", now?.let { SpeedRange.speed(it) + " MB/s" } ?: "not moving yet"))
+                box.addView(figure(str(R.string.pair_fig_now), now?.let { SpeedRange.speed(it) + " MB/s" } ?: str(R.string.pair_fig_not_moving)))
             }
-            box.addView(figure("This link allows", allows(sending)?.toString() ?: "unknown"))
-            box.addView(figure("Best seen, ${way(sending)}", bestText(sending)))
+            box.addView(figure(str(R.string.pair_fig_link_allows), allows(sending)?.toString() ?: str(R.string.pair_fig_unknown)))
+            box.addView(figure(str(R.string.pair_fig_best_seen, way(sending)), bestText(sending)))
             box.addView(
                 text(speedVerdict(now, allows(sending), best(sending)?.first, name), top = 10)
             )
         } else {
             for (direction in listOf(true, false)) {
-                box.addView(figure("${way(direction)} allows", allows(direction)?.toString() ?: "unknown"))
-                box.addView(figure("Best seen, ${way(direction)}", bestText(direction)))
+                box.addView(figure(str(R.string.pair_fig_way_allows, way(direction)), allows(direction)?.toString() ?: str(R.string.pair_fig_unknown)))
+                box.addView(figure(str(R.string.pair_fig_best_seen, way(direction)), bestText(direction)))
             }
             // Judged on the direction that was slow on 2026-11-21: the one into the PC.
             box.addView(text(speedVerdict(null, allows(true), best(true)?.first, name), top = 10))
         }
-        box.addView(text("$name: " + state.details(), 13f, color = note, top = 8))
+        box.addView(text(str(R.string.pair_fig_pc_details, name, state.details()), 13f, color = note, top = 8))
         phone?.let {
             box.addView(
                 text(
-                    "This phone: sends ${LinkState.mbit(it.txMbps)}  ·  receives ${LinkState.mbit(it.rxMbps)}",
+                    str(R.string.pair_fig_this_phone, LinkState.mbit(it.txMbps), LinkState.mbit(it.rxMbps)),
                     13f, color = note, top = 2,
                 )
             )
@@ -613,39 +622,38 @@ private class LinkDialogs(private val activity: AppCompatActivity) {
             is LinkStage.Check -> {
                 val sending = subject.sending
                 if (stage.automatic && sending != null) {
-                    box.addView(heading("Narrow Wi-Fi channel", color = warning))
+                    box.addView(heading(str(R.string.pair_narrow_title), color = warning))
                     box.addView(text(stage.reading.state.sentence(name, sending), color = warning))
                 } else {
-                    box.addView(heading("Speed check — $name"))
+                    box.addView(heading(str(R.string.pair_speed_title, name)))
                 }
                 figures(box, subject, stage.reading)
                 // What the cure costs, said before it is taken.
                 box.addView(
                     text(
                         if (running) {
-                            "Reconnecting $name’s Wi-Fi cuts every transfer running with it and takes " +
-                                "about a quarter of a minute. This one can be restarted from here " +
-                                "afterwards, from the beginning" +
-                                (stage.reading.progress?.let { " — $it has moved so far." } ?: ".")
+                            stage.reading.progress?.let {
+                                str(R.string.pair_cure_running_moved, name, it)
+                            } ?: str(R.string.pair_cure_running, name)
                         } else {
-                            "Reconnecting $name’s Wi-Fi takes about a quarter of a minute."
+                            str(R.string.pair_cure_idle, name)
                         },
                         13f, color = note, top = 8,
                     )
                 )
-                val reconnect = pill("Reconnect $name’s Wi-Fi", main = true) { LinkDoctor.reconnect(subject) }
+                val reconnect = pill(str(R.string.pair_reconnect_wifi, name), main = true) { LinkDoctor.reconnect(subject) }
                 if (stage.automatic) {
                     box.addView(
                         buttonRows(
                             listOf(reconnect),
                             listOf(
-                                pill("Keep going") { LinkDoctor.keepGoing(subject) },
-                                pill("Cancel transfer", destructive = true) { LinkDoctor.cancelTransfer(subject) },
+                                pill(str(R.string.pair_keep_going)) { LinkDoctor.keepGoing(subject) },
+                                pill(str(R.string.pair_cancel_transfer), destructive = true) { LinkDoctor.cancelTransfer(subject) },
                             ),
                         )
                     )
                 } else {
-                    box.addView(buttonRows(listOf(pill("Close") { LinkDoctor.close() }, reconnect)))
+                    box.addView(buttonRows(listOf(pill(str(R.string.pair_close)) { LinkDoctor.close() }, reconnect)))
                 }
             }
             is LinkStage.Working -> {
@@ -655,31 +663,30 @@ private class LinkDialogs(private val activity: AppCompatActivity) {
             }
             is LinkStage.Fixed -> {
                 val state = stage.reading.state
-                box.addView(heading("Wi-Fi reconnected", color = success))
+                box.addView(heading(str(R.string.pair_reconnected_title), color = success))
                 box.addView(
                     text(
-                        "$name is back on the network: receiving on ${state.rx.mhz} MHz, " +
-                            "sending on ${state.tx.mhz} MHz.",
+                        str(R.string.pair_reconnected_text, name, state.rx.mhz, state.tx.mhz),
                         color = success,
                     )
                 )
                 // The transfer is cut by now, so there is no "now" to show: the link and the best.
                 figures(box, subject, stage.reading, showNow = false)
-                val buttons = mutableListOf<android.view.View>(pill("Close", main = !running) { LinkDoctor.close() })
-                if (running) buttons.add(pill("Restart the transfer", main = true) { LinkDoctor.restart(subject) })
+                val buttons = mutableListOf<android.view.View>(pill(str(R.string.pair_close), main = !running) { LinkDoctor.close() })
+                if (running) buttons.add(pill(str(R.string.pair_restart_transfer), main = true) { LinkDoctor.restart(subject) })
                 box.addView(buttonRows(buttons))
             }
             is LinkStage.Failed -> {
                 box.addView(heading(stage.title, color = warning))
                 box.addView(text(stage.body, color = warning))
                 stage.details?.let { box.addView(text(it, 13f, color = note, top = 8)) }
-                val second = mutableListOf<android.view.View>(pill("Close", main = !running && !stage.retry) { LinkDoctor.close() })
-                if (stage.retry) second.add(pill("Reconnect again", main = !running) { LinkDoctor.reconnect(subject) })
+                val second = mutableListOf<android.view.View>(pill(str(R.string.pair_close), main = !running && !stage.retry) { LinkDoctor.close() })
+                if (stage.retry) second.add(pill(str(R.string.pair_reconnect_again), main = !running) { LinkDoctor.reconnect(subject) })
                 box.addView(
                     buttonRows(
                         if (running) {
                             listOf(
-                                pill("Restart the transfer anyway", main = true) {
+                                pill(str(R.string.pair_restart_anyway), main = true) {
                                     LinkDoctor.restart(subject, anyway = true)
                                 },
                             )

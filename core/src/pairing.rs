@@ -96,7 +96,7 @@ pub fn base32_decode(text: &str) -> Result<Vec<u8>, FCError> {
         let value = match BASE32_ALPHABET.iter().position(|&a| a as char == c) {
             Some(v) => v as u16,
             None => {
-                fc_error(&format!("Invalid character '{}' in pairing key", raw))?;
+                fc_error(&trf!("Invalid character '{}' in pairing key", "ペアリングキーに使えない文字「{}」があります", raw))?;
                 unreachable!()
             }
         };
@@ -529,7 +529,7 @@ fn decode_key(text: &str) -> Option<[u8; 32]> {
 fn decode_id(text: &str) -> Result<[u8; 16], FCError> {
     let bytes = base32_decode(text)?;
     if bytes.len() < 16 {
-        fc_error("Device id is too short")?;
+        fc_error(crate::i18n::tr("Device id is too short", "端末の ID が短すぎます"))?;
     }
     let mut id = [0u8; 16];
     id.copy_from_slice(&bytes[..16]);
@@ -586,7 +586,7 @@ pub fn store_path() -> Result<PathBuf, FCError> {
         _ => match std::env::var_os("HOME") {
             Some(home) => PathBuf::from(home).join(".config"),
             None => {
-                fc_error("No HOME or XDG_CONFIG_HOME set; cannot locate the pairing store")?;
+                fc_error(crate::i18n::tr("No HOME or XDG_CONFIG_HOME set; cannot locate the pairing store", "HOME も XDG_CONFIG_HOME も設定されていないため、ペアリングの保存先が分かりません"))?;
                 unreachable!()
             }
         },
@@ -618,9 +618,11 @@ pub fn load() -> Result<PairingStore, FCError> {
         Err(e) => {
             let aside = path.with_extension("json.corrupt");
             let _ = fs::rename(&path, &aside);
-            fc_error(&format!(
+            fc_error(&trf!(
                 "Could not read {}: {}. It has been moved to {} and a new identity created; \
                  the old group key is still in that file if it is needed.",
+                "{} を読み込めませんでした: {}。{} に移し、新しい識別情報を作りました。\
+                 古いグループキーが必要なら、そのファイルに残っています。",
                 path.display(),
                 e,
                 aside.display()
@@ -654,7 +656,7 @@ pub fn save(store: &PairingStore) -> Result<(), FCError> {
         fs::create_dir_all(dir)?;
     }
     let json = serde_json::to_string_pretty(store)
-        .map_err(|e| FCError { message: format!("Could not serialize pairing store: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not serialize pairing store: {}", "ペアリングの保存内容を書き出せません: {}", e) })?;
     let temp = path.with_extension("json.part");
     fs::write(&temp, json)?;
     fs::rename(&temp, &path)?;
@@ -680,10 +682,12 @@ pub fn default_device_name() -> String {
 pub fn parse_pair_uri(text: &str) -> Result<PairCode, FCError> {
     let trimmed = text.trim();
     if trimmed.starts_with(OLD_PAIR_URI_PREFIX) {
-        fc_error(
+        fc_error(crate::i18n::tr(
             "That code is from an older version of this app, which paired devices as a \
              group. Update the app on that device and show the code again.",
-        )?;
+            "そのコードは、端末をグループでペアリングしていた古いバージョンのものです。\
+             その端末のアプリを更新して、もう一度コードを表示してください。",
+        ))?;
     }
     let (key_part, id_part, name) = match trimmed.strip_prefix(PAIR_URI_PREFIX) {
         Some(rest) => {
@@ -700,17 +704,19 @@ pub fn parse_pair_uri(text: &str) -> Result<PairCode, FCError> {
                 .filter(|c| !matches!(c, ' ' | '-' | '\t' | '\n' | '\r'))
                 .collect();
             if compact.len() < 78 {
-                fc_error(
+                fc_error(crate::i18n::tr(
                     "That pairing code is too short — it should be 78 characters. Check it \
                      against the one shown under the QR code on the other device.",
-                )?;
+                    "そのペアリングコードは短すぎます。78 文字のはずです。\
+                     相手の端末の QR コードの下に表示されているものと見比べてください。",
+                ))?;
             }
             (compact[..52].to_string(), compact[52..].to_string(), None)
         }
     };
     let key_bytes = base32_decode(&key_part)?;
     if key_bytes.len() < 32 {
-        fc_error("That pairing code is too short — it should be 78 characters.")?;
+        fc_error(crate::i18n::tr("That pairing code is too short — it should be 78 characters.", "そのペアリングコードは短すぎます。78 文字のはずです。"))?;
     }
     let mut key = [0u8; 32];
     key.copy_from_slice(&key_bytes[..32]);

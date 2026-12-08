@@ -139,9 +139,7 @@ fun derivePsk(password: String): ByteArray {
     // nothing. SecretKeySpec below rejects a zero-length key anyway, but as an opaque
     // "Empty key" IllegalArgumentException that says nothing about the actual fault.
     require(password.isNotEmpty()) {
-        "No password available to secure the transfer. The Wi-Fi credentials were lost " +
-            "before the encrypted handshake, or the hotspot started without a password. " +
-            "Cancel and start the transfer again."
+        str(R.string.pair_noise_no_password)
     }
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(SecretKeySpec(password.toByteArray(Charsets.UTF_8), "HmacSHA256"))
@@ -347,7 +345,7 @@ fun noiseHandshake(
         }
     } catch (e: javax.crypto.AEADBadTagException) {
         throw Exception(
-            "Could not establish a secure connection. Check that the password matches on both devices. (This can also mean the connection was tampered with.)"
+            str(R.string.pair_noise_bad_password)
         )
     }
     val (send, recv) = hs.split()
@@ -367,13 +365,13 @@ private fun writeFrame(out: OutputStream, msg: ByteArray) {
 private fun readFrame(input: InputStream): ByteArray {
     val hi = input.read()
     val lo = input.read()
-    if (hi < 0 || lo < 0) throw Exception("Peer connection closed during Noise handshake.")
+    if (hi < 0 || lo < 0) throw Exception(str(R.string.pair_noise_closed_handshake))
     val len = (hi shl 8) or lo
     val buf = ByteArray(len)
     var read = 0
     while (read < len) {
         val n = input.read(buf, read, len - read)
-        if (n < 0) throw Exception("Peer connection closed during Noise handshake.")
+        if (n < 0) throw Exception(str(R.string.pair_noise_closed_handshake))
         read += n
     }
     return buf
@@ -434,16 +432,16 @@ class NoiseInputStream(private val input: InputStream, private val cipher: Noise
         val hi = input.read()
         if (hi < 0) return false // EOF between records
         val lo = input.read()
-        if (lo < 0) throw Exception("Peer connection closed mid-record.")
+        if (lo < 0) throw Exception(str(R.string.pair_noise_closed_record))
         val recordLen = (hi shl 8) or lo
         if (recordLen < TAGLEN || recordLen > NOISE_MAX_MESSAGE) {
-            throw Exception("Invalid Noise record length: $recordLen")
+            throw Exception(str(R.string.pair_noise_record_length, recordLen))
         }
         val record = ByteArray(recordLen)
         var read = 0
         while (read < recordLen) {
             val n = input.read(record, read, recordLen - read)
-            if (n < 0) throw Exception("Peer connection closed mid-record.")
+            if (n < 0) throw Exception(str(R.string.pair_noise_closed_record))
             read += n
         }
         plain = cipher.decryptWithAd(emptyAd, record)

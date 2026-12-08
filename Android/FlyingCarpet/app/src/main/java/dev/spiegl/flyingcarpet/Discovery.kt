@@ -212,7 +212,7 @@ class DiscoveryManager(
     // connection (the sender stops announcing as soon as it hears us, possibly before we
     // ever hear it, so waiting to hear the sender can deadlock).
     suspend fun discoverPeer(): Inet4Address? = withContext(Dispatchers.IO) {
-        outputText("Searching for peer via multicast ($MULTICAST_ADDR) and unicast subnet scan...")
+        outputText(str(R.string.pair_disc_searching, MULTICAST_ADDR))
 
         // Android filters multicast in the WiFi driver unless a MulticastLock is held
         val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -282,18 +282,18 @@ class DiscoveryManager(
                     val targets = unicastScanTargets(localIp, prefixLength)
                     if (targets == null) {
                         val reach = if (broadcastAddr != null) {
-                            "relying on multicast and broadcast (${broadcastAddr.hostAddress})"
+                            str(R.string.pair_disc_reach_broadcast, broadcastAddr.hostAddress.orEmpty())
                         } else {
-                            "relying on multicast only"
+                            str(R.string.pair_disc_reach_multicast)
                         }
                         if (prefixLength > 30 || prefixLength <= 0) {
-                            outputText("No other hosts possible on a /$prefixLength network, $reach.")
+                            outputText(str(R.string.pair_disc_no_hosts, prefixLength, reach))
                         } else {
-                            outputText("Subnet too large for unicast scan (/$prefixLength), $reach.")
+                            outputText(str(R.string.pair_disc_subnet_large, prefixLength, reach))
                         }
                         return@launch
                     }
-                    outputText("Scanning ${targets.size} addresses on the local /$prefixLength subnet...")
+                    outputText(str(R.string.pair_disc_scanning, targets.size, prefixLength))
                     var sequence = 0
                     var loggedSendFailure = false
                     while (isActive && !cancelled.get()) {
@@ -350,7 +350,7 @@ class DiscoveryManager(
                                 && System.currentTimeMillis() - started >= 30_000
                             ) {
                                 warnedQuiet = true
-                                outputText("Still searching. If the other device has already started the transfer, check that both devices are on the same network and that no firewall is blocking UDP port 3290.")
+                                outputText(str(R.string.pair_disc_still_searching))
                             }
                             continue
                         }
@@ -369,7 +369,7 @@ class DiscoveryManager(
                         if (!received.verify(key)) {
                             if (!warnedHmac) {
                                 warnedHmac = true
-                                outputText("Received an announcement that failed authentication. If it came from the other device, check that the password matches on both. Still searching...")
+                                outputText(str(R.string.pair_disc_auth_failed))
                             }
                             Log.i("Discovery", "Announcement from ${packet.address} failed HMAC check (different password?)")
                             continue
@@ -377,7 +377,7 @@ class DiscoveryManager(
                         if (!received.isTimestampValid()) {
                             if (!warnedStale) {
                                 warnedStale = true
-                                outputText("Received an announcement with an out-of-date timestamp. Check that both devices' clocks are set correctly. Still searching...")
+                                outputText(str(R.string.pair_disc_old_timestamp))
                             }
                             Log.i("Discovery", "Announcement from ${packet.address} has a stale timestamp")
                             continue
@@ -385,7 +385,7 @@ class DiscoveryManager(
                         if (received.role == role) {
                             if (!warnedRole) {
                                 warnedRole = true
-                                outputText("Received an announcement from a device in the same mode as this one. If it's the other device of this transfer, one side must select Send and the other Receive. Still searching...")
+                                outputText(str(R.string.pair_disc_same_mode))
                             }
                             Log.i("Discovery", "Announcement from ${packet.address} has our own role, ignoring")
                             continue
@@ -404,16 +404,16 @@ class DiscoveryManager(
                             if (!foundSender) {
                                 foundSender = true
                                 if (peerIp != receivedIp) {
-                                    outputText("Peer announced ${receivedIp.hostAddress} but its packets arrive from ${peerIp.hostAddress}; using ${peerIp.hostAddress}.")
+                                    outputText(str(R.string.pair_disc_address_differs, receivedIp.hostAddress.orEmpty(), peerIp.hostAddress.orEmpty()))
                                 }
-                                outputText("Found the sender at ${peerIp.hostAddress}. Waiting for it to connect...")
+                                outputText(str(R.string.pair_disc_found_sender, peerIp.hostAddress.orEmpty()))
                             }
                             continue
                         }
                         if (peerIp != receivedIp) {
-                            outputText("Peer announced ${receivedIp.hostAddress} but its packets arrive from ${peerIp.hostAddress}; using ${peerIp.hostAddress}.")
+                            outputText(str(R.string.pair_disc_address_differs, receivedIp.hostAddress.orEmpty(), peerIp.hostAddress.orEmpty()))
                         }
-                        outputText("Discovered peer at ${peerIp.hostAddress}")
+                        outputText(str(R.string.pair_disc_discovered, peerIp.hostAddress.orEmpty()))
                         result.complete(peerIp as? Inet4Address)
                         return@launch
                     }

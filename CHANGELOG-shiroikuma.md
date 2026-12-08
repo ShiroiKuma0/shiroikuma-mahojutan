@@ -21,6 +21,12 @@ the sections below keep the form they were written in.
   title, instead of below the whole header. The empty band of about 136 px above them is gone, and
   that height goes to the log box — about eight lines instead of two during a transfer at the
   default window size.
+- **Japanese, in both apps.** Every text of the Android app and of the desktop app — screens,
+  dialogs, notifications, the lines in the output box, the UI page — now exists in Japanese as well
+  as English. Each UI page opens with a new first section, “App language” / “アプリの言語”, whose
+  dialog offers 日本語 and English on top and “System default” below. On Android the choice applies
+  to this app only. On the desktop it also switches the language of the messages the transfer
+  engine writes.
 - **Versioning**: the Android version code is a plain number (`240096` for `+096`) instead of
   `24 * 10000 + <counter>`; the counter restarts at `+000` on a new upstream release; one script,
   `build-fork.sh`, builds both artefacts.

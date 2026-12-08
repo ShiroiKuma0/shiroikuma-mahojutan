@@ -126,16 +126,22 @@ pub enum Refusal {
 impl Refusal {
     fn message(&self) -> &'static str {
         match self {
-            Refusal::Busy => "The other device is busy with another transfer.",
-            Refusal::NotAllowed => {
-                "The other device is not set to accept transfers from this one without asking."
-            }
-            Refusal::TooLarge => {
-                "The other device does not accept a transfer this large without asking."
-            }
-            Refusal::NoDestination => {
-                "The other device has not been given a directory to receive into yet."
-            }
+            Refusal::Busy => crate::i18n::tr(
+                "The other device is busy with another transfer.",
+                "相手の端末は別の転送の最中です。",
+            ),
+            Refusal::NotAllowed => crate::i18n::tr(
+                "The other device is not set to accept transfers from this one without asking.",
+                "相手の端末は、この端末からの転送を確認なしで受け入れる設定になっていません。",
+            ),
+            Refusal::TooLarge => crate::i18n::tr(
+                "The other device does not accept a transfer this large without asking.",
+                "相手の端末は、これほど大きな転送を確認なしでは受け入れません。",
+            ),
+            Refusal::NoDestination => crate::i18n::tr(
+                "The other device has not been given a directory to receive into yet.",
+                "相手の端末には、まだ受信先のディレクトリが設定されていません。",
+            ),
         }
     }
 
@@ -165,7 +171,7 @@ async fn write_bytes<S: AsyncWriteExt + Unpin>(stream: &mut S, data: &[u8]) -> R
 async fn read_bytes<S: AsyncReadExt + Unpin>(stream: &mut S) -> Result<Vec<u8>, FCError> {
     let len = stream.read_u64().await?;
     if len > MAX_OFFER_FIELD_BYTES {
-        fc_error(&format!("Offer field length {} is out of range", len))?;
+        fc_error(&trf!("Offer field length {} is out of range", "申し出の項目の長さ {} が範囲外です", len))?;
     }
     let mut buf = vec![0u8; len as usize];
     stream.read_exact(&mut buf).await?;
@@ -189,15 +195,16 @@ async fn write_offer(
 async fn read_offer(stream: &mut TransferStream) -> Result<PairedOffer, FCError> {
     let version = stream.read_u64().await?;
     if version != OFFER_VERSION {
-        fc_error(&format!(
+        fc_error(&trf!(
             "The other device sent an offer of version {}, which this version does not understand. Update both devices.",
+            "相手の端末からバージョン {} の申し出が届きましたが、このバージョンでは理解できません。両方の端末を更新してください。",
             version
         ))?;
     }
     let request = stream.read_u64().await?;
     let id_bytes = read_bytes(stream).await?;
     if id_bytes.len() != 16 {
-        fc_error("The other device sent a malformed identity")?;
+        fc_error(crate::i18n::tr("The other device sent a malformed identity", "相手の端末から届いた識別情報が不正です"))?;
     }
     let mut device_id = [0u8; 16];
     device_id.copy_from_slice(&id_bytes);
@@ -248,23 +255,27 @@ pub async fn send_hello<S: AsyncReadExt + AsyncWriteExt + Unpin>(
     match stream.read_u64().await? {
         HELLO_PROCEED => Ok(()),
         HELLO_UNKNOWN => {
-            fc_error(&format!(
+            fc_error(&trf!(
                 "{} is not paired with this device. Pair the two — show the code on either \
                  one and scan or type it on the other.",
+                "{} はこの端末とペアリングされていません。どちらかの端末でコードを表示し、\
+                 もう一方で読み取るか入力して、ペアリングしてください。",
                 peer_name
             ))?;
             unreachable!()
         }
         HELLO_KEY_MISMATCH => {
-            fc_error(&format!(
+            fc_error(&trf!(
                 "{} knows this device under a different pairing key — one of the two was \
                  paired again since. Pair them once more, from either side.",
+                "{} はこの端末を別のペアリングキーで覚えています。どちらかがその後ペアリングし直されています。\
+                 どちらの側からでも、もう一度ペアリングしてください。",
                 peer_name
             ))?;
             unreachable!()
         }
         other => {
-            fc_error(&format!("{} answered the hello with {}", peer_name, other))?;
+            fc_error(&trf!("{} answered the hello with {}", "{} から挨拶への不明な応答 {} が届きました", peer_name, other))?;
             unreachable!()
         }
     }
@@ -279,20 +290,21 @@ pub async fn receive_hello<S: AsyncReadExt + AsyncWriteExt + Unpin>(
 ) -> Result<Caller, FCError> {
     let version = stream.read_u64().await?;
     if version != HELLO_VERSION {
-        fc_error(&format!(
+        fc_error(&trf!(
             "The other device sent a hello of version {}, which this version does not understand. Update both devices.",
+            "相手の端末からバージョン {} の挨拶が届きましたが、このバージョンでは理解できません。両方の端末を更新してください。",
             version
         ))?;
     }
     let id_bytes = read_bytes(stream).await?;
     if id_bytes.len() != 16 {
-        fc_error("The other device sent a malformed identity")?;
+        fc_error(crate::i18n::tr("The other device sent a malformed identity", "相手の端末から届いた識別情報が不正です"))?;
     }
     let mut device_id = [0u8; 16];
     device_id.copy_from_slice(&id_bytes);
     let key_bytes = read_bytes(stream).await?;
     if key_bytes.len() != 4 {
-        fc_error("The other device sent a malformed key id")?;
+        fc_error(crate::i18n::tr("The other device sent a malformed key id", "相手の端末から届いた鍵の ID が不正です"))?;
     }
     let mut wanted = [0u8; 4];
     wanted.copy_from_slice(&key_bytes);
@@ -319,9 +331,15 @@ pub async fn receive_hello<S: AsyncReadExt + AsyncWriteExt + Unpin>(
                 .await?;
             stream.flush().await?;
             fc_error(if known {
-                "A paired device called under a different key than the one stored for it; it needs pairing again."
+                crate::i18n::tr(
+                    "A paired device called under a different key than the one stored for it; it needs pairing again.",
+                    "ペアリング済みの端末が、保存されているものとは別の鍵で接続してきました。ペアリングし直す必要があります。",
+                )
             } else {
-                "A device that is not paired with this one tried to connect."
+                crate::i18n::tr(
+                    "A device that is not paired with this one tried to connect.",
+                    "この端末とペアリングされていない端末が接続しようとしました。",
+                )
             })?;
             unreachable!()
         }
@@ -333,14 +351,14 @@ pub async fn receive_hello<S: AsyncReadExt + AsyncWriteExt + Unpin>(
 /// kind of thing that shows up months later as "it is slow in one direction".
 fn prepare_socket<T: UI>(tcp: &TcpStream, ui: &T) {
     if let Err(e) = tcp.set_nodelay(true) {
-        ui.output(&format!("Couldn't disable Nagle on the connection: {}", e));
+        ui.output(&trf!("Couldn't disable Nagle on the connection: {}", "接続の Nagle を無効にできませんでした: {}", e));
     }
     let keepalive = TcpKeepalive::new()
         .with_time(Duration::from_secs(10))
         .with_interval(Duration::from_secs(5))
         .with_retries(3);
     if let Err(e) = SockRef::from(tcp).set_tcp_keepalive(&keepalive) {
-        ui.output(&format!("Couldn't enable TCP keepalive: {}", e));
+        ui.output(&trf!("Couldn't enable TCP keepalive: {}", "TCP キープアライブを有効にできませんでした: {}", e));
     }
 }
 
@@ -396,7 +414,7 @@ async fn handshake<T: UI>(
         noise::Role::Responder => noise::build_prologue(&received, &sent),
     };
     let encrypted = noise::handshake(tcp, role, &psk, &prologue).await?;
-    ui.output("Encrypted connection established.");
+    ui.output(crate::i18n::tr("Encrypted connection established.", "暗号化された接続を確立しました。"));
     Ok((
         TransferStream::Encrypted(Box::new(encrypted)),
         peer_is_fork,
@@ -423,19 +441,20 @@ pub async fn send_to_peer<T: UI>(
     conflict_rx: &mut mpsc::Receiver<FileConflictAnswer>,
 ) -> Result<(), FCError> {
     if files.is_empty() {
-        fc_error("Nothing selected to send.")?;
+        fc_error(crate::i18n::tr("Nothing selected to send.", "送信するものが選ばれていません。"))?;
     }
     let addr = SocketAddr::new(peer_ip, port);
-    ui.output(&format!("Connecting to {}...", addr));
+    ui.output(&trf!("Connecting to {}...", "{} に接続しています…", addr));
     let tcp = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr)).await {
         Ok(Ok(tcp)) => tcp,
         Ok(Err(e)) => {
-            fc_error(&format!("Could not reach {}: {}", addr, e))?;
+            fc_error(&trf!("Could not reach {}: {}", "{} に届きませんでした: {}", addr, e))?;
             unreachable!()
         }
         Err(_) => {
-            fc_error(&format!(
+            fc_error(&trf!(
                 "{} did not answer within {} seconds. It may have a new address, or be asleep.",
+                "{} から {} 秒以内に応答がありませんでした。アドレスが変わったか、スリープしているのかもしれません。",
                 addr,
                 CONNECT_TIMEOUT.as_secs()
             ))?;
@@ -482,11 +501,11 @@ pub async fn send_to_peer<T: UI>(
             fc_error(
                 refusal
                     .map(|r| r.message())
-                    .unwrap_or("The other device refused the transfer."),
+                    .unwrap_or(crate::i18n::tr("The other device refused the transfer.", "相手の端末が転送を断りました。")),
             )?;
         }
     }
-    ui.output("The other device accepted. Sending...");
+    ui.output(crate::i18n::tr("The other device accepted. Sending...", "相手の端末が受け入れました。送信しています…"));
 
     stream.write_u64(files.len() as u64).await?;
     let mut totals = Totals::new(files.len() as u64, Some(total_bytes));
@@ -494,8 +513,9 @@ pub async fn send_to_peer<T: UI>(
     for (i, file) in files.iter().enumerate() {
         totals.file_index = (i + 1) as u64;
         ui.output("=========================");
-        ui.output(&format!(
+        ui.output(&trf!(
             "Sending file {} of {}. Filename: {}",
+            "ファイル {} / {} を送信中。ファイル名: {}",
             i + 1,
             files.len(),
             file.name
@@ -514,7 +534,7 @@ pub async fn send_to_peer<T: UI>(
         .await?;
     }
     ui.output("=========================");
-    ui.output("Transfer complete");
+    ui.output(crate::i18n::tr("Transfer complete", "転送が完了しました"));
     Ok(())
 }
 
@@ -537,7 +557,7 @@ pub async fn request_control<T: UI>(
     let tcp = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr)).await {
         Ok(Ok(tcp)) => tcp,
         _ => {
-            fc_error(&format!("Could not reach {}", addr))?;
+            fc_error(&trf!("Could not reach {}", "{} に届きませんでした", addr))?;
             unreachable!()
         }
     };
@@ -570,7 +590,7 @@ pub async fn request_control<T: UI>(
     match stream.read_u64().await? {
         1 => Ok(String::from_utf8(read_bytes(&mut stream).await?)?),
         _ => {
-            fc_error("The other device does not answer that request.")?;
+            fc_error(crate::i18n::tr("The other device does not answer that request.", "相手の端末はその問い合わせに応じません。"))?;
             unreachable!()
         }
     }
@@ -740,8 +760,9 @@ where
         // a Linux peer, so nothing should ask this one to raise an access point. Refused in
         // the ordinary way rather than ignored, so the caller hears a sentence.
         stream.write_u64(Refusal::NotAllowed as u64).await?;
-        ui.output(&format!(
+        ui.output(&trf!(
             "{} asked this device to raise a hotspot; only the phone hosts in this pairing.",
+            "{} がこの端末にホットスポットを立てるよう求めました。このペアリングではスマートフォンだけがホットスポットを立てます。",
             offer.name
         ));
         return Ok(());
@@ -759,8 +780,9 @@ where
         }
         Verdict::Refuse(reason) => {
             stream.write_u64(reason as u64).await?;
-            ui.output(&format!(
+            ui.output(&trf!(
                 "Refused a transfer from {}: {}",
+                "{} からの転送を断りました: {}",
                 offer.name,
                 reason.message()
             ));
@@ -769,21 +791,22 @@ where
     };
 
     ui.output("=========================");
-    ui.output(&format!(
-        "{} is sending {} file{}.",
-        if offer.name.is_empty() {
-            "A paired device".to_string()
-        } else {
-            offer.name.clone()
-        },
-        offer.file_count,
-        if offer.file_count == 1 { "" } else { "s" }
-    ));
+    let sender = if offer.name.is_empty() {
+        crate::i18n::tr("A paired device", "ペアリング済みの端末").to_string()
+    } else {
+        offer.name.clone()
+    };
+    ui.output(&if offer.file_count == 1 {
+        trf!("{} is sending {} file.", "{} が {} 件のファイルを送っています。", sender, offer.file_count)
+    } else {
+        trf!("{} is sending {} files.", "{} が {} 件のファイルを送っています。", sender, offer.file_count)
+    });
 
     let num_files = stream.read_u64().await?;
     if num_files > crate::MAX_FILE_COUNT {
-        fc_error(&format!(
+        fc_error(&trf!(
             "Error: file count {} from peer is out of range",
+            "エラー: 相手から届いたファイル数 {} が範囲外です",
             num_files
         ))?;
     }
@@ -791,7 +814,7 @@ where
     for i in 0..num_files {
         totals.file_index = i + 1;
         ui.output("=========================");
-        ui.output(&format!("Receiving file {} of {}.", i + 1, num_files));
+        ui.output(&trf!("Receiving file {} of {}.", "ファイル {} / {} を受信中。", i + 1, num_files));
         receiving::receive_file(
             &folder,
             &mut stream,
@@ -803,7 +826,7 @@ where
         .await?;
     }
     ui.output("=========================");
-    ui.output("Transfer complete");
+    ui.output(crate::i18n::tr("Transfer complete", "転送が完了しました"));
     Ok(())
 }
 
@@ -826,8 +849,9 @@ where
     H: Fn(TcpStream, SocketAddr),
 {
     let listener = TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], PRESENCE_PORT))).await?;
-    ui.output(&format!(
+    ui.output(&trf!(
         "Listening for paired devices on port {}.",
+        "ポート {} でペアリング済みの端末を待ち受けています。",
         PRESENCE_PORT
     ));
     loop {

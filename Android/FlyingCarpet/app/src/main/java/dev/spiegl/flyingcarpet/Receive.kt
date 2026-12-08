@@ -26,7 +26,7 @@ suspend fun TransferLane.receiveFile(lastFile: Boolean) {
     // folder transfers, but nothing that could escape the receive directory.
     val (rawFilename, fileSize) = receiveFileDetails()
     val filename = sanitizeRelativeFilename(rawFilename)
-    outputText("Filename: $filename.  Size: ${makeSizeReadable(fileSize)}")
+    outputText(str(R.string.main_filename_size, filename, makeSizeReadable(fileSize)))
     // Fork-only: report what we have and let the SENDING device decide (see FileConflictChoice).
     // Upstream's rule -- skip an identical file, silently rename a differing one -- is a decision
     // made here, on the device whose user is not the one watching the transfer.
@@ -35,24 +35,24 @@ suspend fun TransferLane.receiveFile(lastFile: Boolean) {
     if (peerIsFork) {
         when (val outcome = resolveConflictReceiving(filename, fileSize)) {
             is ConflictOutcome.Skip -> {
-                outputText("The sending device chose to skip this file.")
+                outputText(str(R.string.main_sender_skipped))
                 return
             }
             is ConflictOutcome.Overwrite -> {
-                outputText("Replacing the copy we already had.")
+                outputText(str(R.string.main_replacing_copy))
                 overwriteUri = outcome.uri
             }
             is ConflictOutcome.Receive -> {
                 outcome.newName?.let {
                     saveAs = sanitizeRelativeFilename(it)
-                    outputText("Saving it as \"$saveAs\".")
+                    outputText(str(R.string.main_saving_as, saveAs))
                 }
             }
         }
     } else {
         val needTransfer = checkForFileReceiving(filename, fileSize)
         if (!needTransfer) {
-            outputText("The same file already exists at this location, skipping.")
+            outputText(str(R.string.main_same_file_here))
             return
         }
     }
@@ -62,7 +62,7 @@ suspend fun TransferLane.receiveFile(lastFile: Boolean) {
     val destinationFolder = makeParentDirectories(saveAs)
         ?: safCache?.rootDocumentFile()
         ?: DocumentFile.fromTreeUri(app, receiveDir)
-        ?: throw Exception("Could not get DocumentFile from receiveDir.")
+        ?: throw Exception(str(R.string.main_err_receive_dir))
 
     // The name this file will end up under. Overwriting keeps the name of the document the user
     // chose to replace, so the file that changes is the one they picked rather than a "(1) name"
@@ -148,12 +148,12 @@ suspend fun TransferLane.receiveFile(lastFile: Boolean) {
     // Data phase, not the whole call: the wait for a file-conflict answer is a human wait and does
     // not belong in a transfer time. Matches core/src/{sending,receiving}.rs.
     val seconds = (end - transferStart) / 1000.0
-    outputText("Receiving took ${formatTime(seconds)}")
+    outputText(str(R.string.main_receiving_took, formatTime(seconds)))
     val megabits = 8 * (fileSize / 1_000_000.0)
     val mbps = megabits / ((end - transferStart) / 1000.0)
     // MB/s first; see the matching line in core/src/receiving.rs.
     val mbytesPerSec = (fileSize / 1_000_000.0) / ((end - transferStart) / 1000.0)
-    outputText("Speed: %.2fMB/s (%.2fmbps)".format(mbytesPerSec, mbps))
+    outputText(str(R.string.main_speed, mbytesPerSec, mbps))
 
     // wait for double confirmation
     // catch won't run in most cases because if peer closes hotspot, onLost in
@@ -168,7 +168,7 @@ suspend fun TransferLane.receiveFile(lastFile: Boolean) {
         } catch (e: Exception) {
             // swallowing this error because we don't want this to throw
             // if sending end tears stuff down and times out on last file
-            outputText("Didn't receive confirmation from peer")
+            outputText(str(R.string.main_no_confirmation))
         }
     } else {
         // if not last file, we want to throw error if we can't read the confirmation
@@ -187,7 +187,7 @@ private fun TransferLane.receiveChunk(): ByteArray {
         return ByteArray(0)
     }
     if (size < 0 || size > MAX_CHUNK_BYTES) {
-        throw Exception("Chunk size $size from peer is out of range")
+        throw Exception(str(R.string.main_err_chunk_size, size))
     }
 
     // receive chunk (raw bytes; the Noise transport already authenticated and decrypted it)
@@ -200,7 +200,7 @@ private fun TransferLane.receiveFileDetails(): Pair<String, Long> {
     val filenameLenBytes = readNBytes(8, inputStream)
     val filenameLen = ByteBuffer.wrap(filenameLenBytes).long
     if (filenameLen < 0 || filenameLen > MAX_FILENAME_BYTES) {
-        throw Exception("Filename length $filenameLen from peer is out of range")
+        throw Exception(str(R.string.main_err_filename_len, filenameLen))
     }
 
     // receive filename
@@ -256,13 +256,13 @@ private suspend fun TransferLane.resolveConflictReceiving(
         2L -> {
             val nameLength = ByteBuffer.wrap(readNBytes(8, inputStream)).long
             if (nameLength <= 0 || nameLength > 8192) {
-                throw Exception("Peer sent an unreasonable replacement filename length: $nameLength")
+                throw Exception(str(R.string.main_err_rename_len, nameLength))
             }
             ConflictOutcome.Receive(
                 String(readNBytes(nameLength.toInt(), inputStream), Charsets.UTF_8)
             )
         }
-        else -> throw Exception("Peer sent an unknown file decision")
+        else -> throw Exception(str(R.string.main_err_unknown_decision))
     }
 }
 
@@ -304,7 +304,7 @@ private fun TransferLane.resolveExistingFile(filename: String): ExistingFile? {
     }
     // No cache outside a receive transfer: the original findFile() walk.
     var target: DocumentFile? = DocumentFile.fromTreeUri(app, receiveDir)
-        ?: throw Exception("Error reading directory: $receiveDir")
+        ?: throw Exception(str(R.string.main_err_read_dir, receiveDir))
     for (component in filename.split('/')) {
         target = target?.findFile(component) ?: return null
     }

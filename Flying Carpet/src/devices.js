@@ -11,6 +11,7 @@ import {
   el, icon, pill, switchInput, colour, actionRow, forkInfo, forkAlert, forkMenu,
 } from './customize.js';
 import { QRCode } from './deps/qrcode.js';
+import { t, onLanguageChange } from './i18n.js';
 
 const { core, dialog } = window.__TAURI__;
 
@@ -32,16 +33,16 @@ function shortId(deviceId) {
 
 /** What to call a device: the name set here, then the one it announces, then its id. */
 function displayName(peer) {
-  return peer.alias || peer.name || `(unnamed · ${shortId(peer.device_id)})`;
+  return peer.alias || peer.name || t('(unnamed · {0})', shortId(peer.device_id));
 }
 
 function whenSeen(seconds) {
-  if (!seconds) return 'never seen on a network';
+  if (!seconds) return t('never seen on a network');
   const ago = Math.floor(Date.now() / 1000) - seconds;
-  if (ago < 60) return 'seen just now';
-  if (ago < 3600) return `seen ${Math.floor(ago / 60)} min ago`;
-  if (ago < 86400) return `seen ${Math.floor(ago / 3600)} h ago`;
-  return `seen ${Math.floor(ago / 86400)} days ago`;
+  if (ago < 60) return t('seen just now');
+  if (ago < 3600) return t('seen {0} min ago', Math.floor(ago / 60));
+  if (ago < 86400) return t('seen {0} h ago', Math.floor(ago / 3600));
+  return t('seen {0} days ago', Math.floor(ago / 86400));
 }
 
 // ── Pairing ───────────────────────────────────────────────────────────────────────────────
@@ -56,12 +57,12 @@ function whenSeen(seconds) {
 function showPairCode(uri, typed) {
   const overlay = el('div', 'fork-overlay');
   const box = el('div', 'fork-info-box');
-  box.appendChild(el('div', 'fork-info-title', 'Pair a device'));
+  box.appendChild(el('div', 'fork-info-title', t('Pair a device')));
   box.appendChild(
     el(
       'div',
       'fork-info-body',
-      'On the other device, open Devices ＋ and choose “Scan a code” — or “Type a code” and type what is under the QR. The two are paired the moment it answers; nothing else is needed.',
+      t('On the other device, open Devices ＋ and choose “Scan a code” — or “Type a code” and type what is under the QR. The two are paired the moment it answers; nothing else is needed.'),
     ),
   );
 
@@ -80,12 +81,12 @@ function showPairCode(uri, typed) {
   const warn = el(
     'div',
     'fork-info-hint',
-    'Whoever uses this code first becomes paired with this device. Show it, don’t send it.',
+    t('Whoever uses this code first becomes paired with this device. Show it, don’t send it.'),
   );
   box.appendChild(warn);
 
   const row = el('div', 'fork-info-actions');
-  const done = pill('Done', { main: true });
+  const done = pill(t('Done'), { main: true });
   done.onclick = () => {
     overlay.remove();
     refresh();
@@ -100,12 +101,12 @@ function showPairCode(uri, typed) {
 function askForPairCode() {
   const overlay = el('div', 'fork-overlay');
   const box = el('div', 'fork-info-box');
-  box.appendChild(el('div', 'fork-info-title', 'Type a code'));
+  box.appendChild(el('div', 'fork-info-title', t('Type a code')));
   box.appendChild(
     el(
       'div',
       'fork-info-body',
-      'Type or paste the 78 characters shown under the QR code on the other device. Spaces and capitals do not matter.',
+      t('Type or paste the 78 characters shown under the QR code on the other device. Spaces and capitals do not matter.'),
     ),
   );
   const input = el('input', 'fork-text-input');
@@ -116,10 +117,10 @@ function askForPairCode() {
   box.appendChild(input);
 
   const row = el('div', 'fork-info-actions');
-  const cancel = el('button', 'fork-pill', 'Cancel');
+  const cancel = el('button', 'fork-pill', t('Cancel'));
   cancel.type = 'button';
   cancel.onclick = () => overlay.remove();
-  const join = el('button', 'fork-pill fork-main', 'Pair');
+  const join = el('button', 'fork-pill fork-main', t('Pair'));
   join.type = 'button';
   join.onclick = async () => {
     const text = input.value.trim();
@@ -132,7 +133,7 @@ function askForPairCode() {
       // what a scan is — so it happens now rather than at some later opening of the list.
       await scan();
     } catch (e) {
-      forkAlert('Could not pair', String(e));
+      forkAlert(t('Could not pair'), String(e));
     }
   };
   row.appendChild(cancel);
@@ -156,7 +157,7 @@ function deviceGroup(peer) {
 
   const row = el('button', 'fork-list-pill');
   row.type = 'button';
-  row.title = `Send files to ${name} over this network`;
+  row.title = t('Send files to {0} over this network', name);
   row.appendChild(icon('device', peer.reachable ? 'role.list.online' : 'role.list.offline'));
   row.appendChild(el('span', 'fork-list-text', name));
   // It opens the file picker.
@@ -165,26 +166,26 @@ function deviceGroup(peer) {
   group.appendChild(row);
 
   const state = peer.reachable
-    ? `● on this network — ${peer.last_ip}`
+    ? t('● on this network — {0}', peer.last_ip)
     : peer.last_ip
-      ? `○ ${whenSeen(peer.last_seen)} at ${peer.last_ip}`
+      ? t('○ {0} at {1}', whenSeen(peer.last_seen), peer.last_ip)
       : `○ ${whenSeen(peer.last_seen)}`;
-  group.appendChild(el('div', 'fork-list-sub', `${peer.os || 'not yet heard from'} · ${state}`));
+  group.appendChild(el('div', 'fork-list-sub', `${peer.os || t('not yet heard from')} · ${state}`));
   if (peer.receive_dir) {
-    group.appendChild(el('div', 'fork-list-sub', `Receives into ${peer.receive_dir}`));
+    group.appendChild(el('div', 'fork-list-sub', t('Receives into {0}', peer.receive_dir)));
   }
   if (!peer.auto_accept) {
     group.appendChild(
-      el('div', 'fork-list-sub fork-warn', 'Set not to accept transfers from this device without asking.'),
+      el('div', 'fork-list-sub fork-warn', t('Set not to accept transfers from this device without asking.')),
     );
   }
 
   const actions = el('div', 'fork-list-actions');
-  const hotspotSend = pill('Send over hotspot', { mini: true, icon: 'bolt', tint: 'share', opens: true });
+  const hotspotSend = pill(t('Send over hotspot'), { mini: true, icon: 'bolt', tint: 'share', opens: true });
   hotspotSend.onclick = () => sendOverHotspot(peer);
-  const hotspotReceive = pill('Receive over hotspot', { mini: true, icon: 'receive', tint: 'connect' });
+  const hotspotReceive = pill(t('Receive over hotspot'), { mini: true, icon: 'receive', tint: 'connect' });
   hotspotReceive.onclick = () => receiveOverHotspot(peer);
-  const forget = pill('Forget', { mini: true, icon: 'trash', danger: true });
+  const forget = pill(t('Forget'), { mini: true, icon: 'trash', danger: true });
   forget.onclick = () => confirmForget(peer);
   actions.appendChild(hotspotSend);
   actions.appendChild(hotspotReceive);
@@ -194,7 +195,7 @@ function deviceGroup(peer) {
   // On or off, so a switch — the same one the device's menu shows.
   const accept = el('label', 'fork-list-toggle');
   accept.appendChild(icon('check', 'connect'));
-  accept.appendChild(el('span', 'fork-list-text', 'Accept without asking'));
+  accept.appendChild(el('span', 'fork-list-text', t('Accept without asking')));
   const toggle = switchInput(peer.auto_accept, true);
   toggle.onchange = () => setAutoAccept(peer, toggle.checked);
   accept.appendChild(toggle);
@@ -219,31 +220,31 @@ function deviceGroup(peer) {
 function deviceMenu(peer, event) {
   forkMenu({ x: event.clientX, y: event.clientY }, displayName(peer), [
     {
-      label: 'Rename…', icon: 'pencil', tint: 'contact', opens: true,
+      label: t('Rename…'), icon: 'pencil', tint: 'contact', opens: true,
       onClick: () => renameDevice(peer),
     },
     {
-      label: 'Receive directory…', icon: 'directory', tint: 'view', opens: true,
+      label: t('Receive directory…'), icon: 'directory', tint: 'view', opens: true,
       onClick: () => chooseDeviceReceiveDir(peer),
     },
     { divider: true },
     {
-      label: 'Accept without asking', icon: 'check', tint: 'connect',
+      label: t('Accept without asking'), icon: 'check', tint: 'connect',
       checked: peer.auto_accept,
       onToggle: (allow) => setAutoAccept(peer, allow),
     },
     { divider: true },
     {
-      label: 'Send over hotspot', icon: 'bolt', tint: 'share', opens: true,
+      label: t('Send over hotspot'), icon: 'bolt', tint: 'share', opens: true,
       onClick: () => sendOverHotspot(peer),
     },
     {
-      label: 'Receive over hotspot', icon: 'receive', tint: 'connect',
+      label: t('Receive over hotspot'), icon: 'receive', tint: 'connect',
       onClick: () => receiveOverHotspot(peer),
     },
     { divider: true },
     {
-      label: 'Forget this device', icon: 'trash', danger: true,
+      label: t('Forget this device'), icon: 'trash', danger: true,
       onClick: () => confirmForget(peer),
     },
   ]);
@@ -256,12 +257,12 @@ function deviceMenu(peer, event) {
 function renameDevice(peer) {
   const overlay = el('div', 'fork-overlay');
   const box = el('div', 'fork-info-box');
-  box.appendChild(el('div', 'fork-info-title', `Rename ${displayName(peer)}`));
+  box.appendChild(el('div', 'fork-info-title', t('Rename {0}', displayName(peer))));
   box.appendChild(
     el(
       'div',
       'fork-info-body',
-      'What this device is called here. The other device keeps its own name; leave this empty to go back to using it.',
+      t('What this device is called here. The other device keeps its own name; leave this empty to go back to using it.'),
     ),
   );
   const input = el('input', 'fork-text-input');
@@ -270,14 +271,14 @@ function renameDevice(peer) {
   input.style.width = '100%';
   input.style.marginTop = '10px';
   input.value = peer.alias || '';
-  input.placeholder = peer.name || 'Device name';
+  input.placeholder = peer.name || t('Device name');
   box.appendChild(input);
 
   const row = el('div', 'fork-info-actions');
-  const cancel = el('button', 'fork-pill', 'Cancel');
+  const cancel = el('button', 'fork-pill', t('Cancel'));
   cancel.type = 'button';
   cancel.onclick = () => overlay.remove();
-  const set = el('button', 'fork-pill fork-main', 'Set');
+  const set = el('button', 'fork-pill fork-main', t('Set'));
   set.type = 'button';
   set.onclick = async () => {
     try {
@@ -285,7 +286,7 @@ function renameDevice(peer) {
       overlay.remove();
       await refreshEverywhere();
     } catch (e) {
-      forkAlert('Could not rename', String(e));
+      forkAlert(t('Could not rename'), String(e));
     }
   };
   input.addEventListener('keydown', (event) => {
@@ -305,10 +306,10 @@ function renameDevice(peer) {
 async function chooseDeviceReceiveDir(peer) {
   const shared = (await status()).receive_dir;
   const current = peer.receive_dir
-    ? `Files from ${displayName(peer)} go into ${peer.receive_dir}.`
+    ? t('Files from {0} go into {1}.', displayName(peer), peer.receive_dir)
     : shared
-      ? `Files from ${displayName(peer)} go into the directory shared by all paired devices: ${shared}.`
-      : `No directory is set, so transfers from ${displayName(peer)} are refused.`;
+      ? t('Files from {0} go into the directory shared by all paired devices: {1}.', displayName(peer), shared)
+      : t('No directory is set, so transfers from {0} are refused.', displayName(peer));
   const pick = async (close) => {
     close();
     const dir = await dialog.open({
@@ -320,10 +321,10 @@ async function chooseDeviceReceiveDir(peer) {
     await core.invoke('paired_set_peer_receive_dir', { deviceId: peer.device_id, dir });
     await refreshEverywhere();
   };
-  const actions = [{ label: 'Cancel', onClick: (close) => close() }];
+  const actions = [{ label: t('Cancel'), onClick: (close) => close() }];
   if (peer.receive_dir) {
     actions.push({
-      label: 'Use the shared one',
+      label: t('Use the shared one'),
       onClick: async (close) => {
         close();
         await core.invoke('paired_set_peer_receive_dir', { deviceId: peer.device_id, dir: null });
@@ -331,8 +332,8 @@ async function chooseDeviceReceiveDir(peer) {
       },
     });
   }
-  actions.push({ label: 'Choose…', onClick: pick });
-  forkInfo('Receive directory', current, actions);
+  actions.push({ label: t('Choose…'), onClick: pick });
+  forkInfo(t('Receive directory'), current, actions);
 }
 
 async function setAutoAccept(peer, allow) {
@@ -349,12 +350,12 @@ async function setAutoAccept(peer, allow) {
  */
 function confirmForget(peer) {
   forkInfo(
-    `Forget ${displayName(peer)}?`,
-    'It disappears from the list, along with the directory and name set for it here. It can be found again by looking, as long as both devices still share the same pairing key — this does not un-pair anything.',
+    t('Forget {0}?', displayName(peer)),
+    t('It disappears from the list, along with the directory and name set for it here. It can be found again by looking, as long as both devices still share the same pairing key — this does not un-pair anything.'),
     [
-      { label: 'Cancel', onClick: (close) => close() },
+      { label: t('Cancel'), onClick: (close) => close() },
       {
-        label: 'Forget',
+        label: t('Forget'),
         danger: true,
         onClick: async (close) => {
           close();
@@ -383,17 +384,17 @@ async function scan() {
   const label = button && button.querySelector('.fork-pill-label');
   if (button) {
     button.disabled = true;
-    label.innerText = 'Looking…';
+    label.innerText = t('Looking…');
   }
   try {
     const peers = await core.invoke('paired_scan');
     lastScan = new Map(peers.map((p) => [p.device_id, p]));
   } catch (e) {
-    forkAlert('Could not look for devices', String(e));
+    forkAlert(t('Could not look for devices'), String(e));
   } finally {
     if (button) {
       button.disabled = false;
-      label.innerText = 'Look again';
+      label.innerText = t('Look again');
     }
   }
   await refresh();
@@ -409,7 +410,7 @@ async function scan() {
 async function hotspotInterface() {
   const interfaces = await core.invoke('get_wifi_interfaces');
   if (!interfaces.length) {
-    throw new Error('No Wi-Fi interface found. Hotspot mode only works over Wi-Fi.');
+    throw new Error(t('No Wi-Fi interface found. Hotspot mode only works over Wi-Fi.'));
   }
   const chosen = interfaces[0];
   return [chosen.name, chosen.guid];
@@ -420,8 +421,8 @@ async function overHotspot(peer, mode, fileList, receiveDir) {
     // Which side raises the hotspot follows from the peer's OS, and that is only learned
     // on first contact over a network. Until then the pill is a promise, not a route.
     forkAlert(
-      'Not yet heard from',
-      `${displayName(peer)} has not answered on a network yet, so it is not known what kind of device it is. Open the app on it while both are on the same Wi-Fi and press “Look again” once.`,
+      t('Not yet heard from'),
+      t('{0} has not answered on a network yet, so it is not known what kind of device it is. Open the app on it while both are on the same Wi-Fi and press “Look again” once.', displayName(peer)),
     );
     return;
   }
@@ -440,9 +441,9 @@ async function overHotspot(peer, mode, fileList, receiveDir) {
       pairedHotspot: peer.device_id,
       window: window.__TAURI__.window.getCurrentWindow(),
     });
-    if (refused) forkAlert('Could not start', refused);
+    if (refused) forkAlert(t('Could not start'), refused);
   } catch (e) {
-    forkAlert('Could not start over hotspot', String(e));
+    forkAlert(t('Could not start over hotspot'), String(e));
   }
 }
 
@@ -461,8 +462,8 @@ async function pickToSend(folder) {
   const fileList = await core.invoke('expand_files', { paths });
   if (!fileList.length) {
     forkAlert(
-      'Nothing to send',
-      folder ? 'That directory is empty.' : 'None of what you picked could be read.',
+      t('Nothing to send'),
+      folder ? t('That directory is empty.') : t('None of what you picked could be read.'),
     );
     return null;
   }
@@ -498,7 +499,7 @@ export async function sendFilesTo(peer, fileList) {
   try {
     await core.invoke('paired_send', { deviceId: peer.device_id, fileList });
   } catch (e) {
-    forkAlert(`Could not send to ${displayName(peer)}`, String(e));
+    forkAlert(t('Could not send to {0}', displayName(peer)), String(e));
   }
 }
 
@@ -538,12 +539,12 @@ async function refresh() {
 function buildPanelBody(state) {
   // Identity.
   const identity = el('div');
-  identity.appendChild(el('div', 'fork-panel-heading', 'This device'));
+  identity.appendChild(el('div', 'fork-panel-heading', t('This device')));
 
   // A control row: plain.
   const nameRow = el('label', 'fork-panel-row');
   nameRow.appendChild(icon('tag', 'contact'));
-  nameRow.appendChild(el('span', null, 'Name'));
+  nameRow.appendChild(el('span', null, t('Name')));
   const nameInput = el('input', 'fork-text-input');
   nameInput.type = 'text';
   nameInput.value = state.name;
@@ -556,8 +557,8 @@ function buildPanelBody(state) {
 
   // It opens the directory picker, so it is a pill; where files go stands beneath it.
   const dirRow = actionRow(
-    'Receive into',
-    state.receive_dir || 'No directory set — transfers from paired devices will be refused.',
+    t('Receive into'),
+    state.receive_dir || t('No directory set — transfers from paired devices will be refused.'),
     { icon: 'directory', tint: 'view', opens: true, onClick: chooseReceiveDir },
   );
   if (!state.receive_dir) dirRow.summary.classList.add('fork-warn');
@@ -568,22 +569,22 @@ function buildPanelBody(state) {
       'div',
       'fork-panel-note',
       state.serving
-        ? `Listening on port ${state.port}. This device accepts transfers from paired devices for as long as the app is open.`
-        : 'Not paired with anything yet.',
+        ? t('Listening on port {0}. This device accepts transfers from paired devices for as long as the app is open.', state.port)
+        : t('Not paired with anything yet.'),
     ),
   );
 
   // The devices.
   const devices = el('div');
   devices.appendChild(el('div', 'fork-hairline'));
-  devices.appendChild(el('div', 'fork-panel-heading', 'Paired devices'));
+  devices.appendChild(el('div', 'fork-panel-heading', t('Paired devices')));
 
   if (!state.paired) {
     devices.appendChild(
       el(
         'div',
         'fork-info-body',
-        'Pair two devices once — show a code on either one, scan or type it on the other. After that, sending is one click and there is nothing to do on the device receiving.',
+        t('Pair two devices once — show a code on either one, scan or type it on the other. After that, sending is one click and there is nothing to do on the device receiving.'),
       ),
     );
   } else {
@@ -619,8 +620,8 @@ function half(className, onClick, title) {
  */
 function splitPill(name, route, onFiles, onDirectory) {
   const row = el('div', 'fork-split-pill');
-  const files = half('fork-pill-files', onFiles, `Send files to ${name} ${route}`);
-  const directory = half('fork-pill-directory', onDirectory, `Send a directory to ${name} ${route}`);
+  const files = half('fork-pill-files', onFiles, t('Send files to {0} {1}', name, route));
+  const directory = half('fork-pill-directory', onDirectory, t('Send a directory to {0} {1}', name, route));
   directory.appendChild(icon('directory', 'share'));
   row.appendChild(files);
   row.appendChild(directory);
@@ -698,7 +699,7 @@ function draggable(column, strip) {
       try {
         await core.invoke('paired_reorder', { order });
       } catch (e) {
-        forkAlert('Could not save the order', String(e));
+        forkAlert(t('Could not save the order'), String(e));
       }
     }
     // Whatever changed under the drag — a scan finishing, say — was held back; draw it now.
@@ -743,7 +744,7 @@ function renderPills(state) {
     column.dataset.deviceId = peer.device_id;
     const network = splitPill(
       name,
-      'over this network',
+      t('over this network'),
       () => sendTo(peer, false),
       () => sendTo(peer, true),
     );
@@ -752,7 +753,7 @@ function renderPills(state) {
     network.appendChild(document.createTextNode(name));
     const hotspot = splitPill(
       name,
-      'over a hotspot',
+      t('over a hotspot'),
       () => sendOverHotspot(peer, false),
       () => sendOverHotspot(peer, true),
     );
@@ -781,14 +782,12 @@ export function openDevicesPanel() {
   const box = el('div', 'fork-panel-box');
   page.appendChild(box);
 
-  box.appendChild(el('div', 'fork-panel-title', 'Devices'));
+  box.appendChild(el('div', 'fork-panel-title', t('Devices')));
   box.appendChild(
     el(
       'div',
       'fork-panel-desc',
-      'Devices you have paired with. Click one to send it files over this network — it does '
-        + 'not have to be armed, and nobody has to accept anything over there. The hotspot '
-        + 'buttons work with no network at all, but need one tap on the other device too.',
+      t('Devices you have paired with. Click one to send it files over this network — it does not have to be armed, and nobody has to accept anything over there. The hotspot buttons work with no network at all, but need one tap on the other device too.'),
     ),
   );
 
@@ -798,34 +797,34 @@ export function openDevicesPanel() {
 
   const bar = el('div', 'fork-pill-bar');
   // Pairing is what the panel is for, so that is its one main pill; Done is the way out.
-  const close = pill('Done');
+  const close = pill(t('Done'));
   close.onclick = () => page.remove();
   bar.appendChild(close);
   bar.appendChild(el('div', 'fork-pill-spacer'));
 
-  const scanButton = pill('Look again', { icon: 'search', tint: 'connect' });
+  const scanButton = pill(t('Look again'), { icon: 'search', tint: 'connect' });
   scanButton.id = 'forkScanButton';
   scanButton.onclick = scan;
   bar.appendChild(scanButton);
 
-  const pair = pill('Pair a device', { main: true, icon: 'device', tint: 'contact', opens: true });
+  const pair = pill(t('Pair a device'), { main: true, icon: 'device', tint: 'contact', opens: true });
   pair.onclick = () => {
     // Either direction works; this PC has no camera, so its own code is the one that gets
     // scanned, and a phone's code is typed.
     forkInfo(
-      'Pair a device',
-      'Show a code for the other device to scan, or type in the code shown on it. Either way pairs just those two devices and changes nothing else.',
+      t('Pair a device'),
+      t('Show a code for the other device to scan, or type in the code shown on it. Either way pairs just those two devices and changes nothing else.'),
       [
-        { label: 'Cancel', onClick: (c) => c() },
+        { label: t('Cancel'), onClick: (c) => c() },
         {
-          label: 'Type a code',
+          label: t('Type a code'),
           onClick: (c) => {
             c();
             askForPairCode();
           },
         },
         {
-          label: 'Show my code',
+          label: t('Show my code'),
           onClick: async (c) => {
             c();
             try {
@@ -833,7 +832,7 @@ export function openDevicesPanel() {
               const typed = await core.invoke('paired_typed_code', { uri });
               showPairCode(uri, typed);
             } catch (e) {
-              forkAlert('Could not make a pairing code', String(e));
+              forkAlert(t('Could not make a pairing code'), String(e));
             }
           },
         },
@@ -846,6 +845,15 @@ export function openDevicesPanel() {
   document.body.appendChild(page);
   refresh().then(scan);
 }
+
+// A new language: the strip on the main page, and the panel if it is open.
+onLanguageChange(async () => {
+  if (document.getElementById('forkDevicesPage')) {
+    openDevicesPanel();
+  } else {
+    try { renderPills(await status()); } catch (e) { /* no status yet */ }
+  }
+});
 
 // ── Events from the backend ───────────────────────────────────────────────────────────────
 

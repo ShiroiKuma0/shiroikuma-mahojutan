@@ -62,7 +62,7 @@
 
       <!-- mode box -->
       <label id="modeInstruction" style="margin-left: 10px">Select File Mode</label>
-      <div class="fork-seg-group" role="group" aria-label="Mode selector" id="modeBox" style="margin: 10px; margin-top: 0px;">
+      <div class="fork-seg-group" role="group" aria-label="Mode selector" data-i18n-label="Mode selector" id="modeBox" style="margin: 10px; margin-top: 0px;">
         <input type="radio" class="fork-seg-input" name="moderadio" id="sendButton" autocomplete="off" onchange="modeChange('send')">
         <label class="fork-seg" for="sendButton">Send</label>
 
@@ -72,7 +72,7 @@
 
       <!-- connection mode box -->
       <label id="connectionModeLabel" style="margin-left: 10px">Select Connection Mode</label>
-      <div class="fork-seg-group" role="group" aria-label="Connection mode selector" id="connectionModeBox" style="margin: 10px; margin-top: 0px;">
+      <div class="fork-seg-group" role="group" aria-label="Connection mode selector" data-i18n-label="Connection mode selector" id="connectionModeBox" style="margin: 10px; margin-top: 0px;">
         <input type="radio" class="fork-seg-input" name="connectionradio" id="hotspotButton" autocomplete="off" onchange="connectionModeChange('hotspot')">
         <label class="fork-seg" for="hotspotButton">Hotspot</label>
 
@@ -82,7 +82,7 @@
 
       <!-- peer box -->
       <label id="peerLabel" style="margin-left: 10px">Select Peer OS</label>
-      <div class="fork-seg-group" role="group" aria-label="Peer selector" id="peerBox" style="margin: 10px; margin-top: 0px;">
+      <div class="fork-seg-group" role="group" aria-label="Peer selector" data-i18n-label="Peer selector" id="peerBox" style="margin: 10px; margin-top: 0px;">
         <input type="radio" class="fork-seg-input" name="peerradio" id="androidButton" autocomplete="off" onchange="peerChange('android')">
         <label class="fork-seg" for="androidButton">Android</label>
 
@@ -140,8 +140,8 @@
              (the network interface) is no longer a dropdown in this card: showSelect() in
              main.js opens the theme's own list of pill rows instead. -->
         <div class="fork-info-actions">
-          <button type="button" id="promptCancel" class="fork-pill">Cancel</button>
-          <button type="button" id="promptOk" class="fork-pill fork-main">OK</button>
+          <button type="button" id="promptCancel" class="fork-pill" data-i18n>Cancel</button>
+          <button type="button" id="promptOk" class="fork-pill fork-main" data-i18n>OK</button>
         </div>
       </div>
     </div>

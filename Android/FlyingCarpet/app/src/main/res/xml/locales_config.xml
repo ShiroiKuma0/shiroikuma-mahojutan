@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork: the languages the app is translated into — Japanese and English, nothing else. The
+     UI page's language picker reads this same file (AppLanguage.listedTags). -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="ja" />
+    <locale android:name="en-US" />
+</locale-config>

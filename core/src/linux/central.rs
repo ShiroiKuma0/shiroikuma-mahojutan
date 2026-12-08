@@ -77,7 +77,7 @@ pub async fn find_characteristics<T: UI>(
     let already_connected = device.is_connected().await.unwrap_or(false);
     if uuids.contains(&Uuid::parse_str(SERVICE_UUID).unwrap()) || already_connected {
         println!("    Device provides our service!");
-        ui.output("Peer is running 白い熊 魔法絨毯, connecting over Bluetooth...");
+        ui.output(crate::i18n::tr("Peer is running 白い熊 魔法絨毯, connecting over Bluetooth...", "相手の端末で 白い熊 魔法絨毯 が動いています。Bluetooth で接続しています…"));
         let mut characteristics = HashMap::new();
 
         sleep(Duration::from_secs(2)).await;
@@ -102,7 +102,7 @@ pub async fn find_characteristics<T: UI>(
             && !device.is_connected().await?
         {
             println!("    Bonding over LE...");
-            ui.output("Bonding over Bluetooth LE...");
+            ui.output(crate::i18n::tr("Bonding over Bluetooth LE...", "Bluetooth LE でペアリングしています…"));
             let socket = Socket::<SeqPacket>::new_seq_packet()?;
             socket.bind(SocketAddr::new(Address::any(), AddressType::LePublic, 0))?;
             socket.set_security(Security {
@@ -114,7 +114,7 @@ pub async fn find_characteristics<T: UI>(
             // its own dialog -- ticked so the log doesn't fall silent on the longest wait here.
             match with_progress(
                 ui,
-                "Pairing over Bluetooth LE",
+                crate::i18n::tr("Pairing over Bluetooth LE", "Bluetooth LE でペアリング中"),
                 timeout(Duration::from_secs(60), socket.connect(target)),
             )
             .await
@@ -126,11 +126,14 @@ pub async fn find_characteristics<T: UI>(
             if !device.is_paired().await? {
                 return Err(bluer::Error {
                     kind: ErrorKind::AuthenticationFailed,
-                    message: "LE pairing did not complete. The other device has to accept the pairing request -- on Android it can arrive as a notification rather than a dialog, and it is missed easily if the app is in the background. Accept it there, then start the transfer again.".to_string(),
+                    message: crate::i18n::tr(
+                        "LE pairing did not complete. The other device has to accept the pairing request -- on Android it can arrive as a notification rather than a dialog, and it is missed easily if the app is in the background. Accept it there, then start the transfer again.",
+                        "LE のペアリングが完了しませんでした。相手の端末でペアリングの要求を受け入れる必要があります。Android ではダイアログではなく通知で届くことがあり、アプリが裏にあると見落としがちです。向こうで受け入れてから、もう一度転送を始めてください。",
+                    ).to_string(),
                 });
             }
             println!("    LE bond established");
-            ui.output("Bluetooth bond established");
+            ui.output(crate::i18n::tr("Bluetooth bond established", "Bluetooth のペアリングが成立しました"));
         }
 
         // Force LE for a bonded peer whether or not BlueZ already calls us connected. This
@@ -149,12 +152,12 @@ pub async fn find_characteristics<T: UI>(
         // with what a stock bluetoothd offers -- it raises an LE ACL, after which Connect() picks
         // the bonded LE bearer rather than classic.
         if device.is_paired().await.unwrap_or(false) {
-            with_progress(ui, "Raising the Bluetooth LE link", ensure_le_link(device)).await;
+            with_progress(ui, crate::i18n::tr("Raising the Bluetooth LE link", "Bluetooth LE の接続を張っています"), ensure_le_link(device)).await;
         }
 
         if !device.is_connected().await? {
             println!("    Connecting...");
-            ui.output("Opening the Bluetooth connection to the peer...");
+            ui.output(crate::i18n::tr("Opening the Bluetooth connection to the peer...", "相手の端末への Bluetooth 接続を開いています…"));
             // Capped attempts rather than one open-ended call. BlueZ's own connect timeout is
             // around three quarters of a minute, and a radio busy with another program's scan
             // burns all of it before failing with le-connection-abort-by-local -- measured at 44
@@ -165,7 +168,7 @@ pub async fn find_characteristics<T: UI>(
                 retries -= 1;
                 match with_progress(
                     ui,
-                    "Opening the Bluetooth connection",
+                    crate::i18n::tr("Opening the Bluetooth connection", "Bluetooth 接続を開いています"),
                     timeout(Duration::from_secs(15), device.connect()),
                 )
                 .await
@@ -173,12 +176,12 @@ pub async fn find_characteristics<T: UI>(
                     Ok(Ok(())) => break,
                     Ok(Err(err)) if retries > 0 => {
                         println!("    Connect error: {}", &err);
-                        ui.output(&format!("Bluetooth connection failed ({}); retrying...", err));
+                        ui.output(&trf!("Bluetooth connection failed ({}); retrying...", "Bluetooth で接続できませんでした（{}）。再試行します…", err));
                     }
                     Ok(Err(err)) => return Err(err),
                     Err(_) if retries > 0 => {
                         println!("    Connect timed out");
-                        ui.output("The other device did not answer in time; retrying...");
+                        ui.output(crate::i18n::tr("The other device did not answer in time; retrying...", "相手の端末が時間内に応答しませんでした。再試行します…"));
                         // Our timeout does not reach into BlueZ, which is still trying. Without
                         // this the immediate retry comes straight back with "Operation already in
                         // progress" and burns the attempt for nothing.
@@ -189,16 +192,19 @@ pub async fn find_characteristics<T: UI>(
                     Err(_) => {
                         return Err(bluer::Error {
                             kind: ErrorKind::Failed,
-                            message: "Could not open a Bluetooth connection to the other device. If something else on this computer is scanning for Bluetooth devices, close it and try again.".to_string(),
+                            message: crate::i18n::tr(
+                                "Could not open a Bluetooth connection to the other device. If something else on this computer is scanning for Bluetooth devices, close it and try again.",
+                                "相手の端末への Bluetooth 接続を開けませんでした。このコンピューターで Bluetooth 端末を探しているものが他にあれば、それを閉じてからもう一度試してください。",
+                            ).to_string(),
                         })
                     }
                 }
             }
             println!("    Connected");
-            ui.output("Connected to peer over Bluetooth");
+            ui.output(crate::i18n::tr("Connected to peer over Bluetooth", "相手の端末に Bluetooth で接続しました"));
         } else {
             println!("    Already connected");
-            ui.output("Already connected to peer over Bluetooth");
+            ui.output(crate::i18n::tr("Already connected to peer over Bluetooth", "相手の端末とはすでに Bluetooth で接続しています"));
         }
 
         // Persist the bond so later transfers skip pairing (and macOS's cached keys keep
@@ -216,7 +222,7 @@ pub async fn find_characteristics<T: UI>(
             let mut waited = 0;
             while !device.is_services_resolved().await.unwrap_or(false) && waited < 10 {
                 if waited == 0 {
-                    ui.output("Waiting for the Bluetooth link to carry the peer's services...");
+                    ui.output(crate::i18n::tr("Waiting for the Bluetooth link to carry the peer's services...", "Bluetooth の接続で相手のサービスが見えるようになるのを待っています…"));
                 }
                 sleep(Duration::from_secs(1)).await;
                 waited += 1;
@@ -225,10 +231,14 @@ pub async fn find_characteristics<T: UI>(
                 println!("    Services never resolved; the link is not carrying GATT");
                 return Err(bluer::Error {
                     kind: ErrorKind::ServicesUnresolved,
-                    message: "The Bluetooth link came up but carries no services -- it is a classic \
-                              Bluetooth connection to a device we have paired with before, which \
-                              cannot be used for this. Retrying."
-                        .to_string(),
+                    message: crate::i18n::tr(
+                        "The Bluetooth link came up but carries no services -- it is a classic \
+                         Bluetooth connection to a device we have paired with before, which \
+                         cannot be used for this. Retrying.",
+                        "Bluetooth の接続はできましたが、サービスが見えません。以前ペアリングした端末への\
+                         従来型の Bluetooth 接続で、ここでは使えません。再試行します。",
+                    )
+                    .to_string(),
                 });
             }
         }
@@ -239,8 +249,8 @@ pub async fn find_characteristics<T: UI>(
         // on a first empty or partial read.
         let mut retries = 3;
         loop {
-            ui.output("Reading the peer's Bluetooth services...");
-            for service in with_progress(ui, "Reading the peer's Bluetooth services", device.services()).await? {
+            ui.output(crate::i18n::tr("Reading the peer's Bluetooth services...", "相手の Bluetooth のサービスを読んでいます…"));
+            for service in with_progress(ui, crate::i18n::tr("Reading the peer's Bluetooth services", "相手の Bluetooth のサービスを読んでいます"), device.services()).await? {
                 let uuid = service.uuid().await?;
                 println!("    Service UUID: {}", &uuid);
                 // Diagnostics only, and never fatal. Reading every property of a service or a
@@ -254,7 +264,7 @@ pub async fn find_characteristics<T: UI>(
                 }
                 if uuid == Uuid::parse_str(SERVICE_UUID).unwrap() {
                     println!("    Found our service!");
-                    ui.output("Found 白い熊 魔法絨毯's Bluetooth service on peer");
+                    ui.output(crate::i18n::tr("Found 白い熊 魔法絨毯's Bluetooth service on peer", "相手の端末に 白い熊 魔法絨毯 の Bluetooth サービスを見つけました"));
                     for char in service.characteristics().await? {
                         let uuid = char.uuid().await?;
                         println!("    Characteristic UUID: {}", &uuid);
@@ -288,8 +298,11 @@ pub async fn find_characteristics<T: UI>(
                 if !device.is_connected().await.unwrap_or(false) {
                     return Err(bluer::Error {
                         kind: ErrorKind::Failed,
-                        message: "The Bluetooth link dropped while reading the peer's services."
-                            .to_string(),
+                        message: crate::i18n::tr(
+                            "The Bluetooth link dropped while reading the peer's services.",
+                            "相手のサービスを読んでいる途中で Bluetooth の接続が切れました。",
+                        )
+                        .to_string(),
                     });
                 }
                 return Ok(characteristics);
@@ -297,20 +310,23 @@ pub async fn find_characteristics<T: UI>(
             if retries == 0 {
                 let e = bluer::Error {
                     kind: bluer::ErrorKind::ServicesUnresolved,
-                    message: "Did not read all 白い熊 魔法絨毯 characteristics from peer."
-                        .to_string(),
+                    message: crate::i18n::tr(
+                        "Did not read all 白い熊 魔法絨毯 characteristics from peer.",
+                        "相手の端末から 白い熊 魔法絨毯 の特性をすべては読めませんでした。",
+                    )
+                    .to_string(),
                 };
                 return Err(e);
             }
             retries -= 1;
             println!("    Flying Carpet characteristics not all present yet, retrying...");
-            ui.output("Waiting for peer's Bluetooth characteristics, retrying...");
+            ui.output(crate::i18n::tr("Waiting for peer's Bluetooth characteristics, retrying...", "相手の Bluetooth の特性を待っています。再試行します…"));
             sleep(Duration::from_secs(2)).await;
         }
     } else {
         let err = bluer::Error {
             kind: ErrorKind::ServicesUnresolved,
-            message: "Could not find service UUID on scanned device".to_string(),
+            message: crate::i18n::tr("Could not find service UUID on scanned device", "見つけた端末にサービスの UUID がありません").to_string(),
         };
         Err(err)
     }
@@ -583,7 +599,7 @@ pub async fn scan<T: UI>(adapter: &Adapter, ui: &T) -> bluer::Result<Device> {
                                     continue;
                                 }
                                 println!("Found peer {}", addr);
-                                ui.output(&format!("Found the other device over Bluetooth ({})", addr));
+                                ui.output(&trf!("Found the other device over Bluetooth ({})", "Bluetooth で相手の端末を見つけました（{}）", addr));
                                 return Ok(device);
                             }
                             // For a *bonded* device, BlueZ's UUIDs property is its cached view
@@ -679,7 +695,7 @@ pub async fn scan<T: UI>(adapter: &Adapter, ui: &T) -> bluer::Result<Device> {
                 }
                 // A background probe found our service on a device BlueZ's cache had written off.
                 Some(addr) = probe_rx.recv() => {
-                    ui.output(&format!("Found the other device over Bluetooth ({})", addr));
+                    ui.output(&trf!("Found the other device over Bluetooth ({})", "Bluetooth で相手の端末を見つけました（{}）", addr));
                     return Ok(adapter.device(addr)?);
                 }
                 // The device list BlueZ already holds, checked every second: the fast path,
@@ -688,7 +704,7 @@ pub async fn scan<T: UI>(adapter: &Adapter, ui: &T) -> bluer::Result<Device> {
                     if let Some(device) = visible_peer(adapter, &fc_uuid).await? {
                         let addr = device.address();
                         println!("Found peer {} in BlueZ's device list", addr);
-                        ui.output(&format!("Found the other device over Bluetooth ({})", addr));
+                        ui.output(&trf!("Found the other device over Bluetooth ({})", "Bluetooth で相手の端末を見つけました（{}）", addr));
                         return Ok(device);
                     }
                 }
@@ -702,12 +718,21 @@ pub async fn scan<T: UI>(adapter: &Adapter, ui: &T) -> bluer::Result<Device> {
                     // long it has been and how much is in range; the detail stays on stdout.
                     let seen = adapter.device_addresses().await?.len();
                     scanned_for += 5;
-                    ui.output(&format!(
-                        "Still looking for the other device over Bluetooth... ({}s, {} device{} in range)",
-                        scanned_for,
-                        seen,
-                        if seen == 1 { "" } else { "s" },
-                    ));
+                    ui.output(&if seen == 1 {
+                        trf!(
+                            "Still looking for the other device over Bluetooth... ({}s, {} device in range)",
+                            "Bluetooth で相手の端末をまだ探しています…（{} 秒、圏内の端末 {} 台）",
+                            scanned_for,
+                            seen,
+                        )
+                    } else {
+                        trf!(
+                            "Still looking for the other device over Bluetooth... ({}s, {} devices in range)",
+                            "Bluetooth で相手の端末をまだ探しています…（{} 秒、圏内の端末 {} 台）",
+                            scanned_for,
+                            seen,
+                        )
+                    });
                     for addr in adapter.device_addresses().await? {
                         let device = adapter.device(addr)?;
                         println!(
@@ -727,7 +752,7 @@ pub async fn scan<T: UI>(adapter: &Adapter, ui: &T) -> bluer::Result<Device> {
     }
     Err(bluer::Error {
         kind: ErrorKind::NotFound,
-        message: "Exited scan() without finding device".to_string(),
+        message: crate::i18n::tr("Exited scan() without finding device", "端末を見つけないまま探索が終わりました").to_string(),
     })
 }
 
@@ -755,12 +780,12 @@ pub async fn exchange_info<T: UI>(
     let value = os_char.read().await?;
     let peer_os = String::from_utf8(value).expect("Peer OS value was not utf-8");
     println!("Peer OS: {}", peer_os);
-    ui.output(&format!("Peer's OS is {}", peer_os));
+    ui.output(&trf!("Peer's OS is {}", "相手の OS: {}", peer_os));
     sleep(Duration::from_secs(1)).await;
     // write our OS
     os_char.write_ext(OS.as_bytes(), &write_req).await?;
     println!("Wrote OS to peer");
-    ui.output("Wrote our OS to peer");
+    ui.output(crate::i18n::tr("Wrote our OS to peer", "こちらの OS を相手に書き込みました"));
     sleep(Duration::from_secs(1)).await;
 
     let ssid_char = &characteristics[SSID_CHARACTERISTIC_UUID];
@@ -775,13 +800,13 @@ pub async fn exchange_info<T: UI>(
         let (_, ssid) = get_key_and_ssid(&password);
         ssid_char.write_ext(ssid.as_bytes(), &write_req).await?;
         println!("Wrote SSID to peer");
-        ui.output("Wrote our SSID to peer");
+        ui.output(crate::i18n::tr("Wrote our SSID to peer", "こちらの SSID を相手に書き込みました"));
         sleep(Duration::from_secs(1)).await;
         password_char
             .write_ext(password.as_bytes(), &write_req)
             .await?;
         println!("Wrote password to peer");
-        ui.output("Wrote our password to peer");
+        ui.output(crate::i18n::tr("Wrote our password to peer", "こちらのパスワードを相手に書き込みました"));
         sleep(Duration::from_secs(1)).await;
         Ok((peer_os, ssid, password))
     } else {
@@ -801,15 +826,18 @@ pub async fn exchange_info<T: UI>(
             if attempts >= 30 {
                 return Err(bluer::Error {
                     kind: ErrorKind::Failed,
-                    message: "Peer never provided its Wi-Fi credentials over Bluetooth."
-                        .to_string(),
+                    message: crate::i18n::tr(
+                        "Peer never provided its Wi-Fi credentials over Bluetooth.",
+                        "相手から Bluetooth で Wi-Fi の接続情報が届きませんでした。",
+                    )
+                    .to_string(),
                 });
             }
-            ui.output("Waiting for peer's Wi-Fi details...");
+            ui.output(crate::i18n::tr("Waiting for peer's Wi-Fi details...", "相手の Wi-Fi の接続情報を待っています…"));
             sleep(Duration::from_secs(1)).await;
         };
         println!("Peer's SSID: {}", ssid);
-        ui.output(&format!("Peer's SSID is {}", ssid));
+        ui.output(&trf!("Peer's SSID is {}", "相手の SSID: {}", ssid));
         let password = loop {
             let password = password_char.read().await?;
             let password = String::from_utf8(password).expect("Password was not UTF-8");
@@ -820,14 +848,14 @@ pub async fn exchange_info<T: UI>(
             if attempts >= 30 {
                 return Err(bluer::Error {
                     kind: ErrorKind::Failed,
-                    message: "Peer never provided its Wi-Fi password over Bluetooth.".to_string(),
+                    message: crate::i18n::tr("Peer never provided its Wi-Fi password over Bluetooth.", "相手から Bluetooth で Wi-Fi のパスワードが届きませんでした。").to_string(),
                 });
             }
-            ui.output("Waiting for peer's Wi-Fi password...");
+            ui.output(crate::i18n::tr("Waiting for peer's Wi-Fi password...", "相手の Wi-Fi のパスワードを待っています…"));
             sleep(Duration::from_secs(1)).await;
         };
         println!("Peer's password: {}", password);
-        ui.output(&format!("Peer's password is {}", password));
+        ui.output(&trf!("Peer's password is {}", "相手のパスワード: {}", password));
         Ok((peer_os, ssid, password))
     }
 }

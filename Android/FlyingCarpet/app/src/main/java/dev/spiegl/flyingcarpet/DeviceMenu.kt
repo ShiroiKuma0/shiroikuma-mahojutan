@@ -38,7 +38,7 @@ object DeviceMenu {
         // Only a PC answers one, so only a PC is offered it.
         if (LinkDoctor.canCheck(peer)) {
             entries.add(
-                ForkMenu.Action("Wi-Fi speed check", Icons.Icon.WIFI, IconRole.CONNECT, opens = true) {
+                ForkMenu.Action(activity.getString(R.string.pair_menu_speed_check), Icons.Icon.WIFI, IconRole.CONNECT, opens = true) {
                     LinkDoctor.check(peer)
                 }
             )
@@ -48,31 +48,31 @@ object DeviceMenu {
             activity,
             peer.displayName,
             entries + listOf(
-                ForkMenu.Action("Rename", Icons.Icon.EDIT, IconRole.CONTACT, opens = true) {
+                ForkMenu.Action(activity.getString(R.string.pair_menu_rename), Icons.Icon.EDIT, IconRole.CONTACT, opens = true) {
                     rename(activity, controller, peer, onChanged)
                 },
-                ForkMenu.Action("Receive directory", Icons.Icon.DIRECTORY, IconRole.VIEW, opens = true) {
+                ForkMenu.Action(activity.getString(R.string.pair_menu_receive_directory), Icons.Icon.DIRECTORY, IconRole.VIEW, opens = true) {
                     onPickDirectory(peer)
                 },
                 ForkMenu.Divider,
                 // A state, so a switch: it flips in place and the menu stays open to show it.
                 ForkMenu.Toggle(
-                    "Accept without asking", Icons.Icon.CHECK, IconRole.CONNECT,
+                    activity.getString(R.string.pair_menu_accept_without_asking), Icons.Icon.CHECK, IconRole.CONNECT,
                     checked = peer.autoAccept,
                 ) { checked ->
                     controller.pairing.setAutoAccept(peer.deviceId, checked)
                     onChanged()
                 },
                 ForkMenu.Divider,
-                ForkMenu.Action("Send over hotspot", Icons.Icon.BOLT, IconRole.CONNECT) {
+                ForkMenu.Action(activity.getString(R.string.pair_menu_send_hotspot), Icons.Icon.BOLT, IconRole.CONNECT) {
                     onHotspot(peer, true)
                 },
-                ForkMenu.Action("Receive over hotspot", Icons.Icon.IMPORT, IconRole.CONNECT) {
+                ForkMenu.Action(activity.getString(R.string.pair_menu_receive_hotspot), Icons.Icon.IMPORT, IconRole.CONNECT) {
                     onHotspot(peer, false)
                 },
                 ForkMenu.Divider,
                 // Acts in place, after a confirmation — so no ›.
-                ForkMenu.Action("Forget this device", Icons.Icon.DELETE, IconRole.DELETE, destructive = true) {
+                ForkMenu.Action(activity.getString(R.string.pair_menu_forget), Icons.Icon.DELETE, IconRole.DELETE, destructive = true) {
                     confirmForget(activity, controller, peer, onChanged)
                 },
             ),
@@ -86,18 +86,17 @@ object DeviceMenu {
         onChanged: () -> Unit,
     ) {
         val box = ForkDialog.box(activity)
-        box.addView(ForkDialog.heading(activity, "Rename ${peer.displayName}"))
+        box.addView(ForkDialog.heading(activity, activity.getString(R.string.pair_rename_title, peer.displayName)))
         box.addView(
             ForkDialog.note(
                 activity,
-                "What this device is called here. The other device keeps its own name; " +
-                    "leave this empty to go back to using it.",
+                activity.getString(R.string.pair_rename_note),
             )
         )
         // Coloured from the dialog's text-field roles when it joins the box (Theme.watch).
         val field = EditText(activity).apply {
             setText(peer.alias.orEmpty())
-            hint = peer.name.ifEmpty { "Device name" }
+            hint = peer.name.ifEmpty { activity.getString(R.string.pair_rename_hint) }
             setSingleLine()
         }
         box.addView(field)
@@ -106,14 +105,14 @@ object DeviceMenu {
         val dialog = ForkDialog.wrap(activity, box)
         val bar = LinearLayout(activity).apply { gravity = Gravity.END }
         bar.addView(
-            ForkDialog.pill(activity, "Cancel") { dialog.dismiss() }.apply {
+            ForkDialog.pill(activity, activity.getString(R.string.pair_cancel)) { dialog.dismiss() }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply { marginEnd = ForkDialog.dp(activity, 10) }
             }
         )
         bar.addView(
-            ForkDialog.pill(activity, "Set", main = true) {
+            ForkDialog.pill(activity, activity.getString(R.string.pair_rename_set), main = true) {
                 controller.pairing.setAlias(peer.deviceId, field.text.toString())
                 dialog.dismiss()
                 onChanged()
@@ -137,13 +136,11 @@ object DeviceMenu {
     ) {
         ForkDialog.info(
             activity,
-            "Forget ${peer.displayName}?",
-            "It disappears from the list, along with the directory and name set for it here. " +
-                "It can be found again by looking, as long as both devices still share the " +
-                "same pairing key — this does not un-pair anything.",
+            activity.getString(R.string.pair_forget_title, peer.displayName),
+            activity.getString(R.string.pair_forget_text),
             listOf(
-                "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-                "Forget" to { d: android.app.Dialog ->
+                activity.getString(R.string.pair_cancel) to { d: android.app.Dialog -> d.dismiss() },
+                activity.getString(R.string.pair_forget) to { d: android.app.Dialog ->
                     controller.pairing.forgetPeer(peer.deviceId)
                     d.dismiss()
                     onChanged()

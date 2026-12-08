@@ -73,11 +73,9 @@ object SendSheet {
                     ForkDialog.label(
                         context,
                         if (controller.isPaired) {
-                            "No paired devices found yet. Open the app on the other device, " +
-                                "or send to one that isn’t paired below."
+                            context.getString(R.string.main_sheet_none_found)
                         } else {
-                            "Pair a device once and sending becomes a single tap, with " +
-                                "nothing to do on the device receiving."
+                            context.getString(R.string.main_sheet_pair_once)
                         },
                         13f,
                         color = Roles.color(context, "sheet.hint"),
@@ -99,13 +97,13 @@ object SendSheet {
             box.addView(ForkDialog.spacer(context, 12))
 
             val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            bar.addView(ForkDialog.pill(context, "Cancel") { dialog.dismiss() })
+            bar.addView(ForkDialog.pill(context, context.getString(R.string.main_cancel)) { dialog.dismiss() })
             bar.addView(
                 View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }
             )
             if (!controller.isPaired) {
                 bar.addView(
-                    ForkDialog.pill(context, "Pair") { dialog.dismiss(); onPair() }.apply {
+                    ForkDialog.pill(context, context.getString(R.string.main_pair)) { dialog.dismiss(); onPair() }.apply {
                         ForkDialog.icon(this, Icons.Icon.ADD, IconRole.CONNECT)
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -119,7 +117,7 @@ object SendSheet {
             // still chosen here rather than left over from the last transfer, which is what
             // the 2026-08-10 requirement was actually about.
             bar.addView(
-                ForkDialog.pill(context, "Not paired…") {
+                ForkDialog.pill(context, context.getString(R.string.main_not_paired)) {
                     dialog.dismiss()
                     onClassic(
                         if (overHotspot) ConnectionMode.Hotspot else ConnectionMode.SharedNetwork
@@ -152,12 +150,12 @@ object SendSheet {
     ): View {
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(
-            ForkDialog.label(context, "Send over", 13f, color = Roles.color(context, "sheet.secondary")).apply {
+            ForkDialog.label(context, context.getString(R.string.main_send_over), 13f, color = Roles.color(context, "sheet.secondary")).apply {
                 setPadding(0, 0, ForkDialog.dp(context, 10), 0)
             }
         )
-        row.addView(segment(context, "This network", !overHotspot) { onChange(false) })
-        row.addView(segment(context, "Hotspot", overHotspot) { onChange(true) })
+        row.addView(segment(context, context.getString(R.string.main_this_network), !overHotspot) { onChange(false) })
+        row.addView(segment(context, context.getString(R.string.main_hotspot), overHotspot) { onChange(true) })
         return row
     }
 
@@ -249,20 +247,19 @@ object SendSheet {
             column.addView(
                 ForkDialog.label(
                     context,
-                    "Not seen on this network recently — it will be looked for.",
+                    context.getString(R.string.main_not_seen),
                     11f,
                     color = hint,
                 )
             )
         }
         if (overHotspot) {
-            column.addView(ForkDialog.label(context, "Tap $name on that device too.", 11f, color = hint))
+            column.addView(ForkDialog.label(context, context.getString(R.string.main_tap_there_too, name), 11f, color = hint))
         }
         return column
     }
 
-    private fun sharedTitle(count: Int): String =
-        if (count == 1) "共有された 1 件を送る" else "共有された $count 件を送る"
+    private fun sharedTitle(count: Int): String = plural(R.plurals.main_shared_title, count, count)
 
     /**
      * The first few names and then a count, rather than a wall of filenames: what is wanted
@@ -271,7 +268,7 @@ object SendSheet {
     private fun summarise(names: List<String>, totalBytes: Long): String {
         val shown = names.take(3).joinToString(", ")
         val rest = names.size - 3
-        val head = if (rest > 0) "$shown ほか $rest 件" else shown
+        val head = if (rest > 0) str(R.string.main_and_more, shown, rest) else shown
         return if (totalBytes > 0) "$head · ${makeSizeReadable(totalBytes)}" else head
     }
 }

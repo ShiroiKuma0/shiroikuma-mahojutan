@@ -81,6 +81,9 @@ class SettingsActivity : AppCompatActivity() {
 
     private val sampleText = "Aa Gg 0123 — 白い熊 魔法絨毯"
 
+    /** A catalogue or role text (written in English in its table) in the app's language. */
+    private fun tr(english: String) = UiText.tr(this, english)
+
     // ── Sections, folding, index ─────────────────────────────────────────────────────────────
 
     /** One top-level section: a stable key (what the stored order and fold state name), and its rows. */
@@ -114,57 +117,62 @@ class SettingsActivity : AppCompatActivity() {
     /** Every section in its built order. The stored order is laid over this (SectionIndex.ordered). */
     private fun sections(): List<PageSection> {
         val list = mutableListOf<PageSection>()
-        // Backup first, as on the Kōjiki UI page; then this device among its devices.
-        list += PageSection("export", "Export / Import") { addExportSection(it) }
-        list += PageSection("paired", "Paired devices") { addPairedSection(it) }
+        // The app's language first, in every app (black-yellow theme, “App language”); then
+        // backup, as on the Kōjiki UI page; then this device among its devices.
+        list += PageSection(LANGUAGE_KEY, getString(R.string.ui_s_language)) { addLanguageSection(it) }
+        list += PageSection("export", getString(R.string.ui_s_export)) { addExportSection(it) }
+        list += PageSection("paired", getString(R.string.ui_s_paired)) { addPairedSection(it) }
         // One block per logical area of the main screen (UiCatalog.sections). The page's own
         // section comes after the role sections, so it is taken out here and added below.
         val (pageStyle, areas) = UiCatalog.sections.partition { it.pageStyle }
         for (area in areas) {
-            list += PageSection(catalogKey(area.title), area.title) { addCatalogSection(it, area) }
+            list += PageSection(catalogKey(area.title), tr(area.title)) { addCatalogSection(it, area) }
         }
         // What the catalogue never covered: one section per family of colour roles.
-        list += PageSection("dialogs", Roles.S_DIALOGS) {
+        list += PageSection("dialogs", tr(Roles.S_DIALOGS)) {
             addRoleSection(
                 it, Roles.S_DIALOGS,
-                "Every dialog and panel: its ground, frame and texts, its buttons, and the text fields, sliders and tick boxes inside it.",
+                getString(R.string.ui_s_dialogs_note),
             )
         }
-        list += PageSection("menus", Roles.S_MENUS) {
+        list += PageSection("menus", tr(Roles.S_MENUS)) {
             addRoleSection(
                 it, Roles.S_MENUS,
-                "The menu a held device opens, and every other list of actions. The icons take their colours from “Icons”, the switches from “Main page”.",
+                getString(R.string.ui_s_menus_note),
             )
         }
-        list += PageSection("sheets", Roles.S_SHEETS) {
+        list += PageSection("sheets", tr(Roles.S_SHEETS)) {
             addRoleSection(
                 it, Roles.S_SHEETS,
-                "The Devices sheet, the sheet a share opens, the device pills and the pairing code.",
+                getString(R.string.ui_s_sheets_note),
             )
         }
-        list += PageSection("lanes", Roles.S_LANES) {
-            addRoleSection(it, Roles.S_LANES, "The block each running paired transfer gets on the main screen.")
+        list += PageSection("lanes", tr(Roles.S_LANES)) {
+            addRoleSection(it, Roles.S_LANES, getString(R.string.ui_s_lanes_note))
         }
-        list += PageSection("icons", Roles.S_ICONS) {
+        list += PageSection("icons", tr(Roles.S_ICONS)) {
             addRoleSection(
                 it, Roles.S_ICONS,
-                "An icon is coloured by what its row does, the same way in every menu, sheet and page.",
+                getString(R.string.ui_s_icons_note),
             )
         }
-        list += PageSection("warnings", Roles.S_WARNINGS) {
-            addRoleSection(it, Roles.S_WARNINGS, "The colours that carry a meaning of their own.")
+        list += PageSection("warnings", tr(Roles.S_WARNINGS)) {
+            addRoleSection(it, Roles.S_WARNINGS, getString(R.string.ui_s_warnings_note))
         }
         for (area in pageStyle) {
-            list += PageSection(catalogKey(area.title), area.title) { addCatalogSection(it, area) }
+            list += PageSection(catalogKey(area.title), tr(area.title)) { addCatalogSection(it, area) }
         }
-        list += PageSection("maintenance", "Maintenance") { addMaintenanceSection(it) }
+        list += PageSection("maintenance", getString(R.string.ui_s_maintenance)) { addMaintenanceSection(it) }
         return list
     }
 
     private fun orderedSections(): List<PageSection> {
         val built = sections()
         val byKey = built.associateBy { it.key }
-        return SectionIndex.ordered(settings.sectionOrder(), built.map { it.key }).mapNotNull { byKey[it] }
+        // A section added in an update goes first even in an order 白い熊 dragged: nothing has
+        // moved it anywhere yet (black-yellow theme, “App language”, point 4).
+        val stored = settings.sectionOrder().let { if (it.isNotEmpty() && LANGUAGE_KEY !in it) listOf(LANGUAGE_KEY) + it else it }
+        return SectionIndex.ordered(stored, built.map { it.key }).mapNotNull { byKey[it] }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -203,11 +211,11 @@ class SettingsActivity : AppCompatActivity() {
                 applyKind(this, "page.title")
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(pageButton("Done", main = true, icon = Icons.Icon.CHECK) { finish() })
+            addView(pageButton(getString(R.string.ui_s_done), main = true, icon = Icons.Icon.CHECK) { finish() })
         })
         content.addView(TextView(this).apply {
             val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
-            text = "Build $ver"
+            text = getString(R.string.ui_s_build, ver.toString())
             setPadding(0, dp(2), 0, 0)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             applyKind(this, "page.note")
@@ -220,7 +228,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         content.addView(indexHolder)
         content.addView(TextView(this).apply {
-            text = "Tap a chip to open a section, hold one to move it. Changes apply when you return to the main screen. Leave a field blank, or tap “Default” in a colour picker, to restore the default."
+            text = getString(R.string.ui_s_index_hint)
             setPadding(0, dp(2), 0, dp(4))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             applyKind(this, "page.note")
@@ -355,20 +363,20 @@ class SettingsActivity : AppCompatActivity() {
     // ── The catalogue's sections ─────────────────────────────────────────────────────────────
 
     private fun addCatalogSection(parent: LinearLayout, section: Section) {
-        section.note?.let { parent.addView(sectionNote(it)) }
+        section.note?.let { parent.addView(sectionNote(tr(it))) }
 
         // The self-styling section's changes affect this very page, so offer a repaint button.
         if (section.pageStyle) {
             parent.addView(
                 LinearLayout(this).apply {
                     setPadding(elementIndent, dp(3), 0, dp(3))
-                    addView(pageButton("Apply to this page", icon = Icons.Icon.CHECK) { repaint() })
+                    addView(pageButton(getString(R.string.ui_s_apply_page), icon = Icons.Icon.CHECK) { repaint() })
                 },
             )
         }
 
         for (surface in section.surfaces) {
-            parent.addView(elementHeader(surface.title))
+            parent.addView(elementHeader(tr(surface.title)))
             val box = sectionBox()
             val preview = makePreview()
             val update = { stylePreview(preview, surface) }
@@ -377,11 +385,11 @@ class SettingsActivity : AppCompatActivity() {
                 addColorControl(box, "${surface.key}.color", surface.colorLabel, null, update)
             }
             addFontControls(box, surface.key, update)
-            addNumberField(box, "${surface.key}.size", "Size (sp)", update)
+            addNumberField(box, "${surface.key}.size", getString(R.string.ui_s_size_sp), update)
             // Folded-in colours / borders / radii for this element (fills, strokes, sliders).
             for (color in surface.extraColors) addColorControl(box, color.key, color.label, color.default, null)
             for (dim in surface.extraDims) addSliderField(box, dim.key, dim.label, dim.max, dim.default, null)
-            box.addView(propertyLabel("Preview", Icons.Icon.EYE))
+            box.addView(propertyLabel(getString(R.string.ui_s_preview), Icons.Icon.EYE))
             box.addView(preview)
             addResetButton(box, surfaceKeys(surface))
             update()
@@ -389,7 +397,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         for (group in section.colorGroups) {
-            parent.addView(elementHeader(group.title))
+            parent.addView(elementHeader(tr(group.title)))
             val box = sectionBox()
             for (color in group.colors) addColorControl(box, color.key, color.label, color.default, null)
             for (dim in group.dims) addSliderField(box, dim.key, dim.label, dim.max, dim.default, null)
@@ -401,7 +409,7 @@ class SettingsActivity : AppCompatActivity() {
         // rules, fields and sliders), in the section their items belong to.
         val roles = Roles.inSection(section.title)
         if (roles.isNotEmpty()) {
-            parent.addView(elementHeader("Other parts"))
+            parent.addView(elementHeader(getString(R.string.ui_s_other_parts)))
             val box = sectionBox()
             for (role in roles) addRoleRow(box, role)
             addResetButton(box, roles.map { it.key })
@@ -417,7 +425,7 @@ class SettingsActivity : AppCompatActivity() {
         val box = sectionBox()
         val roles = Roles.inSection(sectionTitle)
         for (role in roles) addRoleRow(box, role)
-        addResetButton(box, roles.map { it.key }, "Reset these colours")
+        addResetButton(box, roles.map { it.key }, getString(R.string.ui_s_reset_these))
         parent.addView(box)
     }
 
@@ -427,11 +435,11 @@ class SettingsActivity : AppCompatActivity() {
     // ── Maintenance ──────────────────────────────────────────────────────────────────────────
 
     private fun addMaintenanceSection(parent: LinearLayout) {
-        parent.addView(sectionNote("Putting things back."))
+        parent.addView(sectionNote(getString(R.string.ui_s_maint_note)))
         parent.addView(
             actionRow(
-                "Reset section order",
-                rowSummary("Puts the sections of this page back in their original order. What is unfolded stays unfolded.", null),
+                getString(R.string.ui_s_reset_order),
+                rowSummary(getString(R.string.ui_s_reset_order_note), null),
                 opens = false, icon = Icons.Icon.RESET, role = IconRole.VIEW,
             ) {
                 settings.resetSectionOrder()
@@ -441,15 +449,15 @@ class SettingsActivity : AppCompatActivity() {
         )
         parent.addView(
             actionRow(
-                "Reset all colours",
-                rowSummary("Every colour on every page goes back to its default. Texts, fonts, sizes, borders and the order of this page are kept.", null),
+                getString(R.string.ui_s_reset_colours),
+                rowSummary(getString(R.string.ui_s_reset_colours_note), null),
                 opens = false, icon = Icons.Icon.PALETTE, destructive = true,
             ) { confirmResetColours() },
         )
         parent.addView(
             actionRow(
-                "Reset all to defaults",
-                rowSummary("Clears everything set on this page — colours, texts, fonts, sizes, borders, added fonts and the arrangement of the page.", null),
+                getString(R.string.ui_s_reset_all),
+                rowSummary(getString(R.string.ui_s_reset_all_note), null),
                 opens = false, icon = Icons.Icon.DELETE, destructive = true,
             ) { confirmResetAll() },
         )
@@ -520,7 +528,7 @@ class SettingsActivity : AppCompatActivity() {
 
     // A per-group reset: clears that group's keys and rebuilds the page. It throws settings
     // away, so the pill is red — frame, icon and label — and still unfilled.
-    private fun addResetButton(parent: LinearLayout, keys: List<String>, label: String = "Reset to default") {
+    private fun addResetButton(parent: LinearLayout, keys: List<String>, label: String = getString(R.string.ui_s_reset_default)) {
         parent.addView(
             LinearLayout(this).apply {
                 setPadding(0, dp(6), 0, dp(3))
@@ -650,7 +658,7 @@ class SettingsActivity : AppCompatActivity() {
     /** A text field of the page: no minimum height, 2 dp above its text, coloured from the page's field roles. */
     private fun field() = EditText(this).apply {
         layoutParams = fullWidth()
-        hint = "Default"
+        hint = getString(R.string.ui_s_default)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         minHeight = 0
         minimumHeight = 0
@@ -659,7 +667,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun addTextField(parent: LinearLayout, field: LabelField, onChanged: (() -> Unit)?) {
-        parent.addView(propertyLabel(field.label, Icons.Icon.EDIT, IconRole.MESSAGE))
+        parent.addView(propertyLabel(tr(field.label), Icons.Icon.EDIT, IconRole.MESSAGE))
         parent.addView(field().apply {
             setText(settings.text(field.key))
             inputType = InputType.TYPE_CLASS_TEXT
@@ -727,24 +735,26 @@ class SettingsActivity : AppCompatActivity() {
         // System families + any external fonts already added; each is shown in its own glyphs.
         parent.addView(
             valueRow(
-                "Font", Icons.Icon.TEXT,
+                getString(R.string.ui_s_font), Icons.Icon.TEXT,
                 value = {
                     val values = settings.familyValues()
-                    settings.familyLabels().getOrNull(values.indexOf(settings.family("$key.family")))
-                        ?: Settings.FONT_LABELS.first()
+                    tr(
+                        settings.familyLabels().getOrNull(values.indexOf(settings.family("$key.family")))
+                            ?: Settings.FONT_LABELS.first(),
+                    )
                 },
                 typeface = { FontUtil.previewTypeface(settings.family("$key.family")) },
             ) { refresh -> pickFont(key) { refresh(); onChanged?.invoke() } },
         )
         parent.addView(
             valueRow(
-                "Style", Icons.Icon.TEXT,
+                getString(R.string.ui_s_style), Icons.Icon.TEXT,
                 value = {
-                    Settings.STYLE_LABELS[Settings.STYLE_VALUES.indexOf(settings.style("$key.style")).coerceAtLeast(0)]
+                    tr(Settings.STYLE_LABELS[Settings.STYLE_VALUES.indexOf(settings.style("$key.style")).coerceAtLeast(0)])
                 },
             ) { refresh ->
                 ForkDialog.picker(
-                    this, "Style", Settings.STYLE_LABELS,
+                    this, getString(R.string.ui_s_style), Settings.STYLE_LABELS.map { tr(it) },
                     selected = Settings.STYLE_VALUES.indexOf(settings.style("$key.style")).coerceAtLeast(0),
                     typefaces = Settings.STYLE_VALUES.map { Typeface.create(Typeface.DEFAULT, it.coerceAtLeast(0)) },
                 ) { which ->
@@ -762,9 +772,9 @@ class SettingsActivity : AppCompatActivity() {
      */
     private fun pickFont(key: String, onPicked: () -> Unit) {
         val values = settings.familyValues()
-        val labels = settings.familyLabels() + "＋ Add external font…"
+        val labels = settings.familyLabels().map { tr(it) } + getString(R.string.ui_s_add_font)
         ForkDialog.picker(
-            this, "Font", labels,
+            this, getString(R.string.ui_s_font), labels,
             selected = values.indexOf(settings.family("$key.family")).coerceAtLeast(0),
             typefaces = values.map { FontUtil.previewTypeface(it) } + listOf<Typeface?>(null),
         ) { which ->
@@ -821,7 +831,7 @@ class SettingsActivity : AppCompatActivity() {
                 setStroke(dp(1).coerceAtLeast(1), swatchFrame)
                 cornerRadius = dp(4).toFloat()
             }
-            valueText.text = if (c == null) "Default" else String.format("#%08X", c)
+            valueText.text = if (c == null) getString(R.string.ui_s_default) else String.format("#%08X", c)
         }
         refresh()
 
@@ -834,7 +844,7 @@ class SettingsActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             addView(
-                propertyLabel(label, icon).apply {
+                propertyLabel(tr(label), icon).apply {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 },
             )
@@ -853,7 +863,7 @@ class SettingsActivity : AppCompatActivity() {
     // Stored via setDim, so dragging to 0 stores an explicit 0 (no border) rather than reverting.
     private fun addSliderField(parent: LinearLayout, key: String, label: String, max: Int, default: Float, onChanged: (() -> Unit)?) {
         val current = (settings.sizeOrNull(key) ?: default).toInt().coerceIn(0, max)
-        val valueLabel = propertyLabel("$label: $current dp", Icons.Icon.SLIDERS)
+        val valueLabel = propertyLabel(getString(R.string.ui_s_dp_value, tr(label), current), Icons.Icon.SLIDERS)
         parent.addView(valueLabel)
         parent.addView(SeekBar(this).apply {
             layoutParams = fullWidth()
@@ -867,7 +877,7 @@ class SettingsActivity : AppCompatActivity() {
                 override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
                     if (!fromUser) return
                     settings.setDim(key, value.toFloat())
-                    valueLabel.text = "$label: $value dp"
+                    valueLabel.text = getString(R.string.ui_s_dp_value, tr(label), value)
                     onChanged?.invoke()
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -890,7 +900,7 @@ class SettingsActivity : AppCompatActivity() {
             val dest = File(dir, sanitizeName(queryDisplayName(uri)))
             contentResolver.openInputStream(uri)?.use { input ->
                 dest.outputStream().use { input.copyTo(it) }
-            } ?: run { toast("Could not open the selected file."); return }
+            } ?: run { toast(getString(R.string.ui_s_font_unopened)); return }
             Typeface.createFromFile(dest) // validate it really is a font
             settings.addFontFile(dest.absolutePath)
             // Select the just-added font on the surface whose font row launched the picker.
@@ -899,7 +909,7 @@ class SettingsActivity : AppCompatActivity() {
             repaint()
         } catch (e: Exception) {
             pendingFontKey = null
-            toast("That file isn’t a usable font.")
+            toast(getString(R.string.ui_s_font_unusable))
         }
     }
 
@@ -916,6 +926,32 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    // ── App language ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * UI → App language: one main pill, “Language: ‹current›”, that opens the language dialog
+     * (LanguagePicker). Choosing applies at once; AppCompat recreates the open activities.
+     */
+    private fun addLanguageSection(parent: LinearLayout) {
+        parent.addView(sectionNote(getString(R.string.ui_s_language_note)))
+        val tag = AppLanguage.tag(this)
+        val current = if (tag.isEmpty()) getString(R.string.ui_s_language_system) else AppLanguage.displayName(tag)
+        parent.addView(
+            actionRow(
+                getString(R.string.ui_s_language_row, current),
+                rowSummary("", null).apply { visibility = View.GONE },
+                main = true, icon = Icons.Icon.GLOBE, role = IconRole.MESSAGE,
+            ) {
+                LanguagePicker.show(this) { picked ->
+                    if (picked != AppLanguage.tag(this)) {
+                        restoreScrollY = scroll.scrollY
+                        AppLanguage.set(this, picked)
+                    }
+                }
+            },
+        )
+    }
 
     // ── Export / Import section ──────────────────────────────────────────────────────────────
 
@@ -946,13 +982,13 @@ class SettingsActivity : AppCompatActivity() {
      * the switch above it is on.
      */
     private fun addExportSection(parent: LinearLayout) {
-        parent.addView(sectionNote("Carry everything you set in this app to another device, or put it back."))
+        parent.addView(sectionNote(getString(R.string.ui_s_export_note)))
         val (summary, warn) = ExportImportStatus.summary(this)
         val summaryView = rowSummary(summary, ExportImportStatus.color(this, warn))
         exportSummaryView = summaryView
         parent.addView(
             actionRow(
-                "Export / Import", summaryView, main = true,
+                getString(R.string.ui_s_export), summaryView, main = true,
                 icon = Icons.Icon.EXPORT, role = IconRole.SHARE,
             ) {
                 val panel = ExportImportPanel(this) { finish() }
@@ -971,8 +1007,8 @@ class SettingsActivity : AppCompatActivity() {
         }
         parent.addView(
             settingRow(
-                "Automation export",
-                rowSummary("Let sister apps trigger this app’s export, and let 白い熊 応用管理 back its data up and put it back.", null),
+                getString(R.string.ui_s_automation),
+                rowSummary(getString(R.string.ui_s_automation_note), null),
                 widget = switch, icon = Icons.Icon.LINK, role = IconRole.SHARE,
             ) { switch.toggle() },
         )
@@ -980,22 +1016,22 @@ class SettingsActivity : AppCompatActivity() {
         // Token row — tap copies the WHOLE token, "Regenerate" replaces it. Built before the switch
         // that governs it so the switch's listener has a row to show and hide.
         val tokenSummary = rowSummary(AutomationAuth.abbreviate(AutomationAuth.token(this)), null)
-        val regenerate = ForkDialog.pill(this, "Regenerate") {
+        val regenerate = ForkDialog.pill(this, getString(R.string.ui_s_regenerate)) {
             tokenSummary.text = AutomationAuth.abbreviate(AutomationAuth.regenerateToken(this@SettingsActivity))
-            toast("New token — update anywhere you pasted the old one.")
+            toast(getString(R.string.ui_s_token_new))
         }.apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(dp(12), dp(4), dp(12), dp(4))
         }
         val tokenRow = settingRow(
-            "Automation token", tokenSummary, widget = regenerate,
+            getString(R.string.ui_s_token), tokenSummary, widget = regenerate,
             icon = Icons.Icon.KEY, role = IconRole.SHARE,
         ) {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(
                 ClipData.newPlainText("mahojutan automation token", AutomationAuth.token(this)),
             )
-            toast("Token copied to the clipboard.")
+            toast(getString(R.string.ui_s_token_copied))
         }
 
         // 「Use authorization token?」 — default OFF (v2). A pasted secret cannot survive a wipe, and
@@ -1013,12 +1049,8 @@ class SettingsActivity : AppCompatActivity() {
         }
         parent.addView(
             settingRow(
-                "Use authorization token?",
-                rowSummary(
-                    "Off: any sister app may drive this app’s automation. On: a caller must also present the token below. " +
-                        "Either way the data door checks the caller’s package, uid and signing certificate.",
-                    null,
-                ),
+                getString(R.string.ui_s_use_token),
+                rowSummary(getString(R.string.ui_s_use_token_note), null),
                 widget = requireToken, icon = Icons.Icon.LOCK, role = IconRole.BLOCK,
             ) { requireToken.toggle() },
         )
@@ -1033,11 +1065,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun addPairedSection(container: LinearLayout) {
         container.addView(
-            sectionNote("Send to your other devices in one tap, with nothing to do on the device receiving."),
+            sectionNote(getString(R.string.ui_s_paired_note)),
         )
         container.addView(
             settingRow(
-                "This device’s name",
+                getString(R.string.ui_s_device_name),
                 rowSummary(pairing.name, null),
                 icon = Icons.Icon.DEVICE, role = IconRole.CONTACT,
                 onClick = { renameDevice() },
@@ -1057,20 +1089,11 @@ class SettingsActivity : AppCompatActivity() {
         }
         container.addView(
             settingRow(
-                "Stay reachable",
+                getString(R.string.ui_s_reachable),
                 // Red, like every other "this is not configured the way you think" line on
                 // this page. The cost belongs on the switch, not in a document.
                 rowSummary(
-                    if (pairing.stayReachable) {
-                        "On — a notification stays up and the Wi-Fi radio is kept listening. " +
-                            "This phone freezes background apps, so also allow the app in " +
-                            "Battery settings and in EMUI’s protected-app list, or it will " +
-                            "still be killed."
-                    } else {
-                        "Off — paired devices can reach this one only while the app is open. " +
-                            "Turning this on costs battery: it holds the Wi-Fi radio " +
-                            "listening and keeps a notification up."
-                    },
+                    if (pairing.stayReachable) getString(R.string.ui_s_reachable_on) else getString(R.string.ui_s_reachable_off),
                     if (pairing.stayReachable) warning else null,
                 ),
                 widget = reachable, icon = Icons.Icon.WIFI, role = IconRole.CONNECT,
@@ -1094,18 +1117,12 @@ class SettingsActivity : AppCompatActivity() {
         }
         container.addView(
             settingRow(
-                "Wake over Bluetooth",
+                getString(R.string.ui_s_wake),
                 rowSummary(
                     when {
-                        !pairing.stayReachable ->
-                            "Needs “Stay reachable” first — there is nothing to wake otherwise."
-                        pairing.bleWake ->
-                            "On — a paired device can raise a hotspot with this one without " +
-                                "anybody touching it. Costs battery on top of the above, and " +
-                                "is the least reliable part of this feature on these phones."
-                        else ->
-                            "Off — a hotspot transfer needs one tap on this device. Turning " +
-                                "this on lets a paired device start one on its own."
+                        !pairing.stayReachable -> getString(R.string.ui_s_wake_needs)
+                        pairing.bleWake -> getString(R.string.ui_s_wake_on)
+                        else -> getString(R.string.ui_s_wake_off)
                     },
                     if (pairing.stayReachable && pairing.bleWake) warning else null,
                 ),
@@ -1115,11 +1132,8 @@ class SettingsActivity : AppCompatActivity() {
 
         container.addView(
             actionRow(
-                "Battery settings for this app",
-                rowSummary(
-                    "Android stops a background app from being reached. Exempt this one here.",
-                    null,
-                ),
+                getString(R.string.ui_s_battery),
+                rowSummary(getString(R.string.ui_s_battery_note), null),
                 icon = Icons.Icon.BATTERY, role = IconRole.VIEW,
             ) { openBatterySettings() }
         )
@@ -1127,11 +1141,11 @@ class SettingsActivity : AppCompatActivity() {
         val peers = pairing.peers()
         container.addView(
             actionRow(
-                "Devices",
+                getString(R.string.ui_s_devices),
                 rowSummary(
                     when {
-                        !pairing.isPaired -> "Not paired with anything yet."
-                        peers.isEmpty() -> "Paired, but no devices found yet."
+                        !pairing.isPaired -> getString(R.string.ui_s_not_paired)
+                        peers.isEmpty() -> getString(R.string.ui_s_no_devices)
                         else -> peers.joinToString(", ") { it.displayName }
                     },
                     if (pairing.isPaired) null else warning,
@@ -1160,18 +1174,18 @@ class SettingsActivity : AppCompatActivity() {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(
-                ForkDialog.note(this@SettingsActivity, "What the other devices call this one.")
+                ForkDialog.note(this@SettingsActivity, getString(R.string.ui_s_name_note))
                     .apply { setPadding(0, dp(8), 0, dp(4)) },
             )
             addView(field)
         }
         ForkDialog.custom(
             this,
-            "This device’s name",
+            getString(R.string.ui_s_device_name),
             body,
             listOf(
-                "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-                "Set" to { d: android.app.Dialog ->
+                getString(R.string.ui_s_cancel) to { d: android.app.Dialog -> d.dismiss() },
+                getString(R.string.ui_s_set) to { d: android.app.Dialog ->
                     d.dismiss()
                     pairing.name = field.text.toString()
                     repaint()
@@ -1195,8 +1209,8 @@ class SettingsActivity : AppCompatActivity() {
         if (!pairing.isPaired) {
             ForkDialog.alert(
                 this,
-                "Nothing to be reachable for",
-                "Pair this device with another one first; there is no one to receive from yet.",
+                getString(R.string.ui_s_nothing_reachable),
+                getString(R.string.ui_s_nothing_reachable_body),
             )
             return
         }
@@ -1224,10 +1238,8 @@ class SettingsActivity : AppCompatActivity() {
             // Said plainly rather than leaving a switch that silently refuses to stay on.
             ForkDialog.alert(
                 this,
-                "Notifications are required",
-                "Android only lets an app stay reachable in the background while it shows " +
-                    "a notification saying so. Without that permission this switch cannot " +
-                    "be turned on.",
+                getString(R.string.ui_s_notif_required),
+                getString(R.string.ui_s_notif_required_body),
             )
             repaint()
         }
@@ -1244,8 +1256,8 @@ class SettingsActivity : AppCompatActivity() {
         } catch (e: Exception) {
             ForkDialog.alert(
                 this,
-                "Could not open settings",
-                "Android would not open the settings screen: ${e.message}",
+                getString(R.string.ui_s_settings_unopened),
+                getString(R.string.ui_s_settings_unopened_body, e.message.toString()),
             )
         }
     }
@@ -1379,11 +1391,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun confirmResetColours() {
         ForkDialog.info(
             this,
-            "Reset all colours?",
-            "Every colour on every page goes back to its default. Texts, fonts, sizes, borders and the order of this page are kept.",
+            getString(R.string.ui_s_reset_colours_q),
+            getString(R.string.ui_s_reset_colours_note),
             listOf(
-                "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-                "Reset" to { d: android.app.Dialog ->
+                getString(R.string.ui_s_cancel) to { d: android.app.Dialog -> d.dismiss() },
+                getString(R.string.ui_s_reset) to { d: android.app.Dialog ->
                     d.dismiss()
                     Roles.resetAll(this)
                     repaint()
@@ -1397,11 +1409,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun confirmResetAll() {
         ForkDialog.info(
             this,
-            "Reset all UI settings?",
-            "This clears every colour, text, font, size, and border override and restores the yellow-on-black defaults. Added custom fonts and the arrangement of this page are cleared too.",
+            getString(R.string.ui_s_reset_all_q),
+            getString(R.string.ui_s_reset_all_body),
             listOf(
-                "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-                "Reset" to { d: android.app.Dialog ->
+                getString(R.string.ui_s_cancel) to { d: android.app.Dialog -> d.dismiss() },
+                getString(R.string.ui_s_reset) to { d: android.app.Dialog ->
                     d.dismiss()
                     settings.clearAll()
                     repaint()
@@ -1413,6 +1425,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** The App language section's key in the stored order. */
+        private const val LANGUAGE_KEY = "language"
+
         // Where the page was scrolled to when it last rebuilt itself; consumed by the next onCreate.
         private var restoreScrollY = 0
     }

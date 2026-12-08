@@ -276,7 +276,7 @@ object ForkDialog {
 
     /** A single-OK info dialog that closes only itself — every failure message uses this. */
     fun alert(context: Context, titleText: String, bodyText: String) {
-        info(context, titleText, bodyText, listOf("OK" to { d: Dialog -> d.dismiss() }), cancelable = true)
+        info(context, titleText, bodyText, listOf(context.getString(R.string.ui_d_ok) to { d: Dialog -> d.dismiss() }), cancelable = true)
     }
 
     /**
@@ -333,7 +333,7 @@ object ForkDialog {
                 gravity = Gravity.END
                 clipChildren = false
                 setPadding(0, dp(context, 14), 0, 0)
-                addView(pill(context, "Cancel") { dialog.dismiss() })
+                addView(pill(context, context.getString(R.string.ui_s_cancel)) { dialog.dismiss() })
             },
         )
         dialog.show()

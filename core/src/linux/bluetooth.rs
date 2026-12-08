@@ -22,7 +22,7 @@ use crate::{
 impl From<bluer::Error> for FCError {
     fn from(value: bluer::Error) -> Self {
         FCError {
-            message: format!("Bluer error: {}", value),
+            message: trf!("Bluer error: {}", "Bluetooth (BlueZ) のエラー: {}", value),
         }
     }
 }
@@ -207,8 +207,8 @@ pub async fn negotiate_bluetooth<T: UI>(
         let (_, ssid) = get_key_and_ssid(&password);
         let (app_handle, mut adv_handle, peer_address) =
             peripheral::advertise(&adapter, tx, &ssid, &password, ui).await?;
-        ui.output("Started Bluetooth advertisement, waiting for receiving device...");
-        ui.output("Nothing happens here until the other device starts its transfer and finds us.");
+        ui.output(crate::i18n::tr("Started Bluetooth advertisement, waiting for receiving device...", "Bluetooth で告知を始めました。受信側の端末を待っています…"));
+        ui.output(crate::i18n::tr("Nothing happens here until the other device starts its transfer and finds us.", "相手の端末が転送を始めてこの端末を見つけるまで、ここでは何も起こりません。"));
         // The exchange runs in a block so every exit -- success or error (a rejected
         // pairing, an unexpected message) -- shares the teardown below. The error paths
         // used to return without dropping the GATT service or the link, leaving the next
@@ -244,9 +244,10 @@ pub async fn negotiate_bluetooth<T: UI>(
                             fc_error(NO_CONTACT)?;
                         }
                         if adapter.active_advertising_instances().await.unwrap_or(1) == 0 {
-                            ui.output(
+                            ui.output(crate::i18n::tr(
                                 "Our Bluetooth advertisement stopped by itself -- starting it again",
-                            );
+                                "Bluetooth の告知がひとりでに止まりました。もう一度始めます",
+                            ));
                             drop(adv_handle);
                             adv_handle = peripheral::start_advertisement(&adapter, ui).await?;
                         }
@@ -256,8 +257,9 @@ pub async fn negotiate_bluetooth<T: UI>(
             let peer_os = match peer_os_msg {
                 BluetoothMessage::PeerOS(os) => os,
                 other => Err(FCError {
-                    message: format!(
+                    message: trf!(
                         "Received unexpected BluetoothMessage when waiting for peer OS: {:?}",
+                        "相手の OS を待っているときに予期しない Bluetooth のメッセージを受け取りました: {:?}",
                         other
                     ),
                 })?,
@@ -271,14 +273,20 @@ pub async fn negotiate_bluetooth<T: UI>(
                 // wait for peer to read our ssid and password
                 with_progress(
                     ui,
-                    "Waiting for the other device to read our network name",
+                    crate::i18n::tr(
+                        "Waiting for the other device to read our network name",
+                        "相手の端末がこちらのネットワーク名を読むのを待っています",
+                    ),
                     process_bluetooth_message(BluetoothMessage::PeerReadSsid, &mut rx, ui),
                 )
                 .await?;
                 println!("Peer read SSID");
                 with_progress(
                     ui,
-                    "Waiting for the other device to read our password",
+                    crate::i18n::tr(
+                        "Waiting for the other device to read our password",
+                        "相手の端末がこちらのパスワードを読むのを待っています",
+                    ),
                     process_bluetooth_message(BluetoothMessage::PeerReadPassword, &mut rx, ui),
                 )
                 .await?;
@@ -288,15 +296,19 @@ pub async fn negotiate_bluetooth<T: UI>(
                 // wait for peer to write its ssid and password
                 let ssid = match with_progress(
                     ui,
-                    "Waiting for the other device to send its details over Bluetooth",
+                    crate::i18n::tr(
+                        "Waiting for the other device to send its details over Bluetooth",
+                        "相手の端末が Bluetooth で接続情報を送ってくるのを待っています",
+                    ),
                     process_bluetooth_message(BluetoothMessage::SSID("".to_string()), &mut rx, ui),
                 )
                 .await?
                 {
                     BluetoothMessage::SSID(s) => s,
                     other => Err(FCError {
-                        message: format!(
+                        message: trf!(
                             "Received unexpected BluetoothMessage when waiting for peer SSID: {:?}",
+                            "相手の SSID を待っているときに予期しない Bluetooth のメッセージを受け取りました: {:?}",
                             other
                         ),
                     })?,
@@ -304,7 +316,10 @@ pub async fn negotiate_bluetooth<T: UI>(
                 println!("Peer's SSID: {}", ssid);
                 let password = match with_progress(
                     ui,
-                    "Waiting for the password over Bluetooth",
+                    crate::i18n::tr(
+                        "Waiting for the password over Bluetooth",
+                        "Bluetooth でパスワードが届くのを待っています",
+                    ),
                     process_bluetooth_message(
                         BluetoothMessage::Password("".to_string()),
                         &mut rx,
@@ -315,8 +330,9 @@ pub async fn negotiate_bluetooth<T: UI>(
                 {
                     BluetoothMessage::Password(p) => p,
                     other => Err(FCError {
-                        message: format!(
+                        message: trf!(
                             "Received unexpected BluetoothMessage when waiting for peer password: {:?}",
+                            "相手のパスワードを待っているときに予期しない Bluetooth のメッセージを受け取りました: {:?}",
                             other
                         ),
                     })?,
@@ -368,7 +384,7 @@ pub async fn negotiate_bluetooth<T: UI>(
 
         match exchange {
             Err(e) if e.message == NO_CONTACT => {
-                ui.output("Nobody has connected to us; looking for the other device instead...");
+                ui.output(crate::i18n::tr("Nobody has connected to us; looking for the other device instead...", "どの端末も接続してこないので、こちらから相手の端末を探します…"));
                 None
             }
             other => Some(other),
@@ -380,8 +396,8 @@ pub async fn negotiate_bluetooth<T: UI>(
 
     {
         // acting as central
-        ui.output("Started Bluetooth scan, waiting for sending device...");
-        ui.output("The other device has to be advertising -- start the transfer there too.");
+        ui.output(crate::i18n::tr("Started Bluetooth scan, waiting for sending device...", "Bluetooth で探し始めました。送信側の端末を待っています…"));
+        ui.output(crate::i18n::tr("The other device has to be advertising -- start the transfer there too.", "相手の端末が告知している必要があります。向こうでも転送を始めてください。"));
         // Two rungs, and the bond-destroying one is now the second rather than the first.
         //
         // This retry was written for a poisoned bond — classic-only or dual-transport, left
@@ -404,7 +420,7 @@ pub async fn negotiate_bluetooth<T: UI>(
         let mut attempt = 0;
         let (device, characteristics) = loop {
             let device = central::scan(&adapter, ui).await?;
-            ui.output("Found device");
+            ui.output(crate::i18n::tr("Found device", "端末を見つけました"));
             match find_characteristics(&device, ui).await {
                 Ok(c) => break (device, c),
                 Err(e) => {
@@ -427,8 +443,8 @@ pub async fn negotiate_bluetooth<T: UI>(
                             // Say what went wrong, not just that something did: this is where a
                             // pairing that was never accepted on the other device surfaces, and
                             // the retry below is silent about it for another whole scan.
-                            ui.output(&format!("Bluetooth connection failed: {}", e));
-                            ui.output("Looking for the other device again...");
+                            ui.output(&trf!("Bluetooth connection failed: {}", "Bluetooth で接続できませんでした: {}", e));
+                            ui.output(crate::i18n::tr("Looking for the other device again...", "もう一度相手の端末を探しています…"));
                         }
                         2 => {
                             // This used to remove the pairing here. It is exactly the one-sided
@@ -440,9 +456,10 @@ pub async fn negotiate_bluetooth<T: UI>(
                             // dropped its bond and reported "pairing failed". Keeping the bond
                             // costs nothing; a genuinely poisoned one is the user's to clear, on
                             // both devices, which is the only way it can be done safely.
-                            ui.output(
+                            ui.output(crate::i18n::tr(
                                 "Bluetooth connection still failing. If it keeps failing, remove this computer from the other device's Bluetooth settings AND the other device from this computer's, then try again.",
-                            );
+                                "Bluetooth の接続がまだ失敗しています。失敗が続くなら、相手の端末の Bluetooth 設定からこのコンピューターを、そしてこのコンピューターの設定から相手の端末を、両方とも削除してから、もう一度試してください。",
+                            ));
                         }
                         _ => Err(e)?,
                     }
@@ -450,7 +467,7 @@ pub async fn negotiate_bluetooth<T: UI>(
             }
         };
 
-        ui.output("Exchanging details over Bluetooth...");
+        ui.output(crate::i18n::tr("Exchanging details over Bluetooth...", "Bluetooth で接続情報を交換しています…"));
         let mut characteristics = characteristics;
         let mut device = device;
         let info = loop {
@@ -471,8 +488,8 @@ pub async fn negotiate_bluetooth<T: UI>(
                     if attempt > 3 {
                         break Err(e);
                     }
-                    ui.output(&format!("The Bluetooth exchange failed: {}", e));
-                    ui.output("Reconnecting and trying again...");
+                    ui.output(&trf!("The Bluetooth exchange failed: {}", "Bluetooth での交換に失敗しました: {}", e));
+                    ui.output(crate::i18n::tr("Reconnecting and trying again...", "再接続して、もう一度試します…"));
                     // Reconnect on the spot before going back to scanning. The HCI trace of
                     // 2026-08-08 22:10 shows why: BlueZ issued exactly ONE LE Extended Create
                     // Connection, the controller reported the link established, and 249ms later
@@ -489,7 +506,7 @@ pub async fn negotiate_bluetooth<T: UI>(
                             println!("    Could not disconnect before reconnect: {}", disconnect_error);
                         }
                         sleep(Duration::from_secs(1)).await;
-                        ui.output(&format!("Opening the Bluetooth link again ({} of 3)...", quick));
+                        ui.output(&trf!("Opening the Bluetooth link again ({} of 3)...", "Bluetooth の接続を開き直しています（{} / 3）…", quick));
                         match find_characteristics(&device, ui).await {
                             Ok(c) => {
                                 characteristics = c;
@@ -591,30 +608,30 @@ pub async fn process_bluetooth_message<T: UI>(
             .expect("Bluetooth message channel unexpectedly closed.");
         println!("received {:?}", msg);
         match &msg {
-            BluetoothMessage::PairApproved => ui.output("Pairing approved."),
+            BluetoothMessage::PairApproved => ui.output(crate::i18n::tr("Pairing approved.", "ペアリングが承認されました。")),
             BluetoothMessage::PairSuccess => {
                 // can use this to represent AlreadyPaired on windows? don't need to emit pin, just need to proceed.
                 // and nothing will be blocked in central because the pairing_handler won't be called.
-                ui.output("Successfully paired");
+                ui.output(crate::i18n::tr("Successfully paired", "ペアリングしました"));
             }
-            BluetoothMessage::PairFailure => fc_error("Pairing failed.")?,
+            BluetoothMessage::PairFailure => fc_error(crate::i18n::tr("Pairing failed.", "ペアリングに失敗しました。"))?,
             BluetoothMessage::AlreadyPaired => {
-                ui.output("Already BLE paired with Bluetooth device");
+                ui.output(crate::i18n::tr("Already BLE paired with Bluetooth device", "この Bluetooth 端末とはすでに BLE でペアリングされています"));
                 if looking_for == BluetoothMessage::PairSuccess {
                     return Ok(msg);
                 }
             }
-            BluetoothMessage::UserCanceled => fc_error("User canceled.")?,
+            BluetoothMessage::UserCanceled => fc_error(crate::i18n::tr("User canceled.", "キャンセルされました。"))?,
             BluetoothMessage::StartedAdvertising => {
-                ui.output("Started advertising Bluetooth service")
+                ui.output(crate::i18n::tr("Started advertising Bluetooth service", "Bluetooth のサービスの告知を始めました"))
             }
-            BluetoothMessage::PeerOS(os) => ui.output(&format!("Peer's OS is {}", os)),
-            BluetoothMessage::SSID(ssid) => ui.output(&format!("Peer's SSID is {}", ssid)),
+            BluetoothMessage::PeerOS(os) => ui.output(&trf!("Peer's OS is {}", "相手の OS: {}", os)),
+            BluetoothMessage::SSID(ssid) => ui.output(&trf!("Peer's SSID is {}", "相手の SSID: {}", ssid)),
             BluetoothMessage::Password(password) => {
-                ui.output(&format!("Peer's password is {}", password))
+                ui.output(&trf!("Peer's password is {}", "相手のパスワード: {}", password))
             }
-            BluetoothMessage::PeerReadSsid => ui.output("Peer read our SSID"),
-            BluetoothMessage::PeerReadPassword => ui.output("Peer read our password"),
+            BluetoothMessage::PeerReadSsid => ui.output(crate::i18n::tr("Peer read our SSID", "相手がこちらの SSID を読みました")),
+            BluetoothMessage::PeerReadPassword => ui.output(crate::i18n::tr("Peer read our password", "相手がこちらのパスワードを読みました")),
             BluetoothMessage::OtherError(s) => fc_error(s.as_str())?, // ui.output(&format!("Bluetooth peering result: {}", s)),
             other_message => println!(
                 "Other Bluetooth message not used on Linux: {:?}",

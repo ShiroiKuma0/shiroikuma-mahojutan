@@ -1286,3 +1286,149 @@ input[type='color']::-webkit-color-swatch {
 .fork-lane-bar::-webkit-progress-value {
   background-color: var(--role-lane-bar);
 }
+
+/* ── App language: the section's icon, and the picker ──
+   (black-yellow-theme skill, “App language”). The section is the only one with an icon on its
+   heading and chip so far: a globe in light blue (the contact role). The picker: 日本語 and
+   English as two full-width outlined pills, never scrolled away; under them one framed box that
+   scrolls by itself, “System default” first; one Cancel pill at the foot. Each choice: a radio
+   mark, the flag, the name in its own language with its country beneath in dim gold, the tag in
+   dim-gold monospace in a right-hand column. The current one is the thick pill. */
+
+.fork-section-head {
+  position: relative;
+}
+.fork-section-head .fork-section-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fork-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fork-chip .fork-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.fork-lang-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fork-lang-pinned {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.fork-lang-pill,
+.fork-lang-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 16px;
+  background-color: transparent;
+  color: var(--role-dialog-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fork-lang-pill {
+  border: 1.25px solid var(--role-dialog-button-frame);
+  border-radius: 999px;
+}
+
+.fork-lang-pill.fork-current,
+.fork-lang-row.fork-current {
+  border: 3px solid var(--role-dialog-button-frame);
+  border-radius: 999px;
+  padding: 6.25px 14.25px;
+  font-weight: bold;
+}
+
+.fork-lang-pill:hover,
+.fork-lang-row:hover {
+  background-color: color-mix(in srgb, var(--role-dialog-button-frame) 12%, transparent);
+}
+
+.fork-lang-box {
+  margin-top: 12px;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 4px 6px;
+  border: 1.25px solid var(--role-dialog-frame);
+  border-radius: 12px;
+}
+
+.fork-lang-row {
+  border: none;
+  border-radius: 0;
+}
+
+/* The hairline between two rows, inset to the box; none next to the current row's pill. */
+.fork-lang-row + .fork-lang-row:not(.fork-current) {
+  box-shadow: 0 -1px 0 0 var(--role-divider);
+}
+
+.fork-lang-mark {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--role-switch-off);
+  box-sizing: border-box;
+  position: relative;
+}
+.fork-current .fork-lang-mark {
+  border-color: var(--role-accent);
+}
+.fork-current .fork-lang-mark::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background-color: var(--role-accent);
+}
+
+.fork-lang-flag {
+  flex: 0 0 auto;
+  width: 26px;
+  height: auto;
+}
+
+.fork-lang-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fork-lang-name {
+  font-size: 15px;
+}
+
+.fork-lang-country {
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--role-dimGold);
+}
+
+.fork-lang-tag {
+  flex: 0 0 auto;
+  min-width: 48px;
+  text-align: right;
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--role-dimGold);
+}

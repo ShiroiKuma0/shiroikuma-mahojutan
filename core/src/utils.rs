@@ -29,7 +29,7 @@ pub async fn with_progress<T, U: UI>(ui: &U, what: &str, fut: impl Future<Output
         tokio::select! {
             output = &mut fut => return output,
             _ = tick.tick() => {
-                ui.output(&format!("{}... ({}s)", what, started.elapsed().as_secs()));
+                ui.output(&trf!("{}... ({}s)", "{}… ({}秒)", what, started.elapsed().as_secs()));
             }
         }
     }
@@ -352,7 +352,7 @@ pub fn make_size_readable(size: u64) -> String {
     const MB: f64 = KB * 1000.0;
     const GB: f64 = MB * 1000.0;
     if size < KB {
-        format!("{} bytes", size)
+        trf!("{} bytes", "{} バイト", size)
     } else if size < MB {
         format!("{:.2}KB", size / KB)
     } else if size < GB {
@@ -366,9 +366,9 @@ pub fn format_time(seconds: f64) -> String {
     if seconds > 60.0 {
         let minutes = seconds as u64 / 60;
         let seconds = seconds % 60.0;
-        format!("{} minutes {:.2} seconds", minutes, seconds)
+        trf!("{} minutes {:.2} seconds", "{} 分 {:.2} 秒", minutes, seconds)
     } else {
-        format!("{:.2} seconds", seconds)
+        trf!("{:.2} seconds", "{:.2} 秒", seconds)
     }
 }
 
@@ -380,9 +380,9 @@ pub fn format_eta(seconds: f64) -> String {
     }
     let total = seconds.round() as u64;
     match total {
-        t if t >= 3600 => format!("{}h {:02}m", t / 3600, (t % 3600) / 60),
-        t if t >= 60 => format!("{}m {:02}s", t / 60, t % 60),
-        t => format!("{}s", t),
+        t if t >= 3600 => trf!("{}h {:02}m", "{}時間{:02}分", t / 3600, (t % 3600) / 60),
+        t if t >= 60 => trf!("{}m {:02}s", "{}分{:02}秒", t / 60, t % 60),
+        t => trf!("{}s", "{}秒", t),
     }
 }
 
@@ -475,7 +475,7 @@ pub fn progress_details_parts_at(
             make_size_readable(total),
             make_size_readable(rate as u64),
         ),
-        format!("{} elapsed  ·  {} left", format_eta(elapsed_secs), eta),
+        trf!("{} elapsed  ·  {} left", "経過 {}  ·  残り {}", format_eta(elapsed_secs), eta),
     )
 }
 

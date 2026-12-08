@@ -312,7 +312,7 @@ impl DiscoveryService {
     /// announcing as soon as it hears us, possibly before we ever hear it, so waiting to
     /// hear the sender would deadlock on networks where UDP only works one way.
     pub async fn discover_peer<T: UI>(&self, ui: &T) -> Result<Ipv4Addr, FCError> {
-        ui.output("Starting peer discovery...");
+        ui.output(crate::i18n::tr("Starting peer discovery...", "相手の端末を探し始めます…"));
 
         // Stop the spawned tasks below even if this future is dropped (transfer cancelled).
         let _cancel_guard = CancelOnDrop(self.cancel.clone());
@@ -328,8 +328,9 @@ impl DiscoveryService {
             .map_err(|e| DiscoveryError::MulticastBindFailed(e.to_string()))?;
 
         socket.bind(&bind_addr.into()).map_err(|e| {
-            DiscoveryError::MulticastBindFailed(format!(
+            DiscoveryError::MulticastBindFailed(trf!(
                 "{} (is another copy of 白い熊 魔法絨毯 running?)",
+                "{}（白い熊 魔法絨毯 がもう一つ動いていませんか？）",
                 e
             ))
         })?;
@@ -371,8 +372,9 @@ impl DiscoveryService {
 
         let multicast_dest = SocketAddrV4::new(multicast_addr, DISCOVERY_PORT);
 
-        ui.output(&format!(
+        ui.output(&trf!(
             "Searching for peer via multicast ({}) and unicast subnet scan...",
+            "マルチキャスト ({}) とサブネットの走査で相手の端末を探しています…",
             MULTICAST_ADDR
         ));
 
@@ -432,7 +434,7 @@ impl DiscoveryService {
                                 if !announcement.verify(&key) {
                                     if !warned_hmac {
                                         warned_hmac = true;
-                                        ui.output("Received an announcement that failed authentication. If it came from the other device, check that the password matches on both. Still searching...");
+                                        ui.output(crate::i18n::tr("Received an announcement that failed authentication. If it came from the other device, check that the password matches on both. Still searching...", "認証に失敗した告知を受け取りました。相手の端末からのものなら、両方のパスワードが同じか確かめてください。探索を続けます…"));
                                     }
                                     println!(
                                         "[Discovery] Announcement from {} failed HMAC check (different password?)",
@@ -443,7 +445,7 @@ impl DiscoveryService {
                                 if !announcement.is_timestamp_valid() {
                                     if !warned_stale {
                                         warned_stale = true;
-                                        ui.output("Received an announcement with an out-of-date timestamp. Check that both devices' clocks are set correctly. Still searching...");
+                                        ui.output(crate::i18n::tr("Received an announcement with an out-of-date timestamp. Check that both devices' clocks are set correctly. Still searching...", "タイムスタンプの古い告知を受け取りました。両方の端末の時計が正しいか確かめてください。探索を続けます…"));
                                     }
                                     println!(
                                         "[Discovery] Announcement from {} has a stale timestamp (clocks out of sync?)",
@@ -454,7 +456,7 @@ impl DiscoveryService {
                                 if announcement.role == our_role {
                                     if !warned_role {
                                         warned_role = true;
-                                        ui.output("Received an announcement from a device in the same mode as this one. If it's the other device of this transfer, one side must select Send and the other Receive. Still searching...");
+                                        ui.output(crate::i18n::tr("Received an announcement from a device in the same mode as this one. If it's the other device of this transfer, one side must select Send and the other Receive. Still searching...", "この端末と同じモードの端末から告知を受け取りました。この転送の相手なら、一方で「送信」、もう一方で「受信」を選んでください。探索を続けます…"));
                                     }
                                     println!(
                                         "[Discovery] Announcement from {} has our own role, ignoring",
@@ -486,21 +488,24 @@ impl DiscoveryService {
                                     if !found_sender {
                                         found_sender = true;
                                         if peer_ip != announced_ip {
-                                            ui.output(&format!(
+                                            ui.output(&trf!(
                                                 "Peer announced {} but its packets arrive from {}; using {}.",
+                                                "相手は {} を告知していますが、パケットは {} から届いています。{} を使います。",
                                                 announced_ip, peer_ip, peer_ip
                                             ));
                                         }
-                                        ui.output(&format!(
+                                        ui.output(&trf!(
                                             "Found the sender at {}. Waiting for it to connect...",
+                                            "送信側を {} に見つけました。接続を待っています…",
                                             peer_ip
                                         ));
                                     }
                                     continue;
                                 }
                                 if peer_ip != announced_ip {
-                                    ui.output(&format!(
+                                    ui.output(&trf!(
                                         "Peer announced {} but its packets arrive from {}; using {}.",
+                                        "相手は {} を告知していますが、パケットは {} から届いています。{} を使います。",
                                         announced_ip, peer_ip, peer_ip
                                     ));
                                 }
@@ -526,7 +531,7 @@ impl DiscoveryService {
                                 && started.elapsed().as_secs() >= 30
                             {
                                 warned_quiet = true;
-                                ui.output("Still searching. If the other device has already started the transfer, check that both devices are on the same network and that no firewall is blocking UDP port 3290.");
+                                ui.output(crate::i18n::tr("Still searching. If the other device has already started the transfer, check that both devices are on the same network and that no firewall is blocking UDP port 3290.", "まだ探しています。相手の端末がすでに転送を始めているなら、両方の端末が同じネットワークにあり、ファイアウォールが UDP ポート 3290 を塞いでいないか確かめてください。"));
                             }
                         }
                     }
@@ -561,8 +566,9 @@ impl DiscoveryService {
         // Spawn unicast sender task (subnet scan) if subnet is small enough
         if let Some(targets) = unicast_scan_targets(self.local_ip, self.prefix_len) {
             let cancel = cancel.clone();
-            ui.output(&format!(
+            ui.output(&trf!(
                 "Scanning {} addresses on the local /{} subnet...",
+                "ローカルの /{1} サブネットで {0} 個のアドレスを走査しています…",
                 targets.len(),
                 self.prefix_len
             ));
@@ -594,13 +600,15 @@ impl DiscoveryService {
             });
         } else if self.prefix_len > 30 || self.prefix_len == 0 {
             // unicast_scan_targets' degenerate case: a /31 or /32 has no other hosts
-            ui.output(&format!(
+            ui.output(&trf!(
                 "No other hosts possible on a /{} network, relying on multicast only.",
+                "/{} のネットワークには他のホストがあり得ないため、マルチキャストだけで探します。",
                 self.prefix_len
             ));
         } else {
-            ui.output(&format!(
+            ui.output(&trf!(
                 "Subnet too large for unicast scan (/{}), relying on multicast only.",
+                "サブネット (/{}) が大きすぎて走査できないため、マルチキャストだけで探します。",
                 self.prefix_len
             ));
         }
@@ -619,7 +627,7 @@ impl DiscoveryService {
                     _ = tokio::time::sleep(Duration::from_millis(100)) => {
                         if cancel.load(Ordering::SeqCst) {
                             return Err(FCError {
-                                message: "Discovery cancelled".to_string(),
+                                message: crate::i18n::tr("Discovery cancelled", "相手の探索を取り消しました").to_string(),
                             });
                         }
                     }
@@ -633,7 +641,7 @@ impl DiscoveryService {
 
         match result {
             Ok(peer_ip) => {
-                ui.output(&format!("Discovered peer at {}", peer_ip));
+                ui.output(&trf!("Discovered peer at {}", "相手の端末を {} に見つけました", peer_ip));
                 Ok(peer_ip)
             }
             Err(e) => Err(e),

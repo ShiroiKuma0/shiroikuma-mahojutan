@@ -283,11 +283,13 @@ pub(crate) async fn start_advertisement<T: UI>(
         adapter.supported_advertising_instances().await.unwrap_or(0),
     );
     if after <= before {
-        ui.output(
+        ui.output(crate::i18n::tr(
             "Bluetooth accepted our advertisement but is not broadcasting it -- something else on \
              this computer is holding the advertising slot. Turning Bluetooth off and on again \
              clears it.",
-        );
+            "Bluetooth は告知を受け付けましたが、発信していません。このコンピューターの別のものが\
+             告知の枠を使っています。Bluetooth を一度切って入れ直すと解消します。",
+        ));
     }
     Ok(handle)
 }

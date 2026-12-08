@@ -7,6 +7,8 @@ use flying_carpet_core::{
     bluetooth, clean_up_transfer, network, start_transfer, utils, ConnectionMode,
     FileConflictAnswer, FileConflictChoice, InterfaceInfo, SendFile, Transfer, WiFiInterface, UI,
 };
+// fork: the messages this app shows, in the chosen language (see core/src/i18n.rs)
+use flying_carpet_core::i18n::tr;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -176,7 +178,7 @@ async fn cancel_transfer(window: Window, state: State<'_, Transfer>) -> Result<S
     let handle = {
         let mut task = state.task.lock().unwrap_or_else(|e| e.into_inner());
         if task.cancelling {
-            return Ok("Already cancelling transfer.".to_string());
+            return Ok(tr("Already cancelling transfer.", "転送をキャンセルしているところです。").to_string());
         }
         match task.handle.take() {
             Some(handle) => {
@@ -196,9 +198,9 @@ async fn cancel_transfer(window: Window, state: State<'_, Transfer>) -> Result<S
             // time.
             println!("Waiting for transfer to cancel...");
             let _ = handle.await;
-            "Transfer cancelled"
+            tr("Transfer cancelled", "転送をキャンセルしました")
         }
-        None => "No transfer to cancel",
+        None => tr("No transfer to cancel", "キャンセルする転送はありません"),
     };
 
     // shut down hotspot. blocking, but we're on the async runtime, not the main thread.
@@ -278,7 +280,7 @@ fn start_async(
     let paired_key = match paired_hotspot.as_deref().filter(|id| !id.is_empty()) {
         Some(device_id) => match paired_state.hotspot_with(device_id) {
             Some(paired) => Some(paired),
-            None => return Some("That device is not paired with this one.".to_string()),
+            None => return Some(tr("That device is not paired with this one.", "その端末はこの端末とペアリングされていません。").to_string()),
         },
         None => None,
     };
@@ -286,10 +288,10 @@ fn start_async(
     // hold the lock across the check and the spawn so two starts can't both pass the check
     let mut task = state.task.lock().unwrap_or_else(|e| e.into_inner());
     if task.cancelling {
-        return Some("Still cancelling the previous transfer. Try again in a moment.".to_string());
+        return Some(tr("Still cancelling the previous transfer. Try again in a moment.", "前の転送をまだキャンセルしています。少し待ってから、もう一度試してください。").to_string());
     }
     if task.is_running() {
-        return Some("A transfer is already in progress.".to_string());
+        return Some(tr("A transfer is already in progress.", "すでに転送が進行中です。").to_string());
     }
     // Fork: a hotspot or password-mode transfer needs the network to itself, so it waits
     // for the paired transfers. Asked under the task lock, which a lane's admission takes
@@ -423,6 +425,7 @@ async fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            set_language,
             start_async,
             cancel_transfer,
             is_dir,
@@ -457,6 +460,13 @@ async fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+// fork: the language of the messages the Rust side shows — "ja" for Japanese, anything else
+// English. The frontend calls it at start and on every change of the app's language.
+#[tauri::command]
+fn set_language(lang: String) {
+    flying_carpet_core::i18n::set_language(&lang);
 }
 
 // for javascript, None/null means no error and Some(String) means error message

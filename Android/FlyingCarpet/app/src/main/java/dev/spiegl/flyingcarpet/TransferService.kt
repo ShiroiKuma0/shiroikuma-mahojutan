@@ -101,18 +101,18 @@ class TransferService : Service() {
         // own rather than TransferFeed's. The shade has room for one, so it shows the oldest
         // running lane and says how many there are.
         val lanes = TransferLanes.current()
-        var title = "Transfer running"
+        var title = str(R.string.main_notif_running)
         if (line.isEmpty() && lanes.isNotEmpty()) {
             val lane = lanes.firstOrNull { it.state == PairedLane.State.RUNNING } ?: lanes[0]
             val laneTotal = lane.progressTotalDetailsMut.value.orEmpty()
             val laneFile = lane.progressDetailsMut.value.orEmpty()
-            val whole = laneTotal.isNotEmpty() && !laneTotal.startsWith("File 1 of 1")
+            val whole = laneTotal.isNotEmpty() && !isSingleFileTotal(laneTotal)
             line = (if (whole) laneTotal else laneFile).replace("\n", " · ")
             percent = (if (whole) lane.totalProgressBarMut.value else lane.progressBarMut.value) ?: 0
             title = if (lanes.size == 1) {
                 lane.title.value.orEmpty().ifEmpty { title }
             } else {
-                "${lanes.size} transfers · ${lane.title.value.orEmpty()}"
+                plural(R.plurals.main_notif_transfers, lanes.size, lanes.size) + " · " + lane.title.value.orEmpty()
             }
         }
         val open = PendingIntent.getActivity(
@@ -123,7 +123,7 @@ class TransferService : Service() {
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText(line.ifEmpty { "Connecting…" })
+            .setContentText(line.ifEmpty { str(R.string.main_notif_connecting) })
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -144,10 +144,10 @@ class TransferService : Service() {
             .createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Transfer in progress",
+                    str(R.string.main_channel_name),
                     // LOW: it is updated every second and must never make a sound.
                     NotificationManager.IMPORTANCE_LOW,
-                ).apply { description = "Shown while a transfer runs, so it keeps running in the background." }
+                ).apply { description = str(R.string.main_channel_desc) }
             )
     }
 

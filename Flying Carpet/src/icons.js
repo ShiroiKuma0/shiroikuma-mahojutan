@@ -52,6 +52,7 @@ const PATHS = {
   order: 'M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   restart: 'M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5',
+  globe: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c3.2 3.5 3.2 14.5 0 18M12 3c-3.2 3.5-3.2 14.5 0 18',
 };
 
 /** The seven things a row can do, each with a role of its own (roles.js, “Icons”). */
@@ -64,11 +65,12 @@ const SVG = 'http://www.w3.org/2000/svg';
  * other role, for the few icons that show a role of their own (a device that is on the
  * network, the warning). Left out, the icon takes the colour of the text round it.
  */
-export function icon(name, tint) {
+export function icon(name, tint, extraClass) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   svg.classList.add('fork-icon');
+  if (extraClass) svg.classList.add(extraClass);
   if (TINTS.includes(tint)) svg.classList.add(`fork-tint-${tint}`);
   else if (tint) svg.style.color = `var(${cssVar(tint)})`;
   const path = document.createElementNS(SVG, 'path');

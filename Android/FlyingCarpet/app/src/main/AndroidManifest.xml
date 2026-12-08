@@ -54,7 +54,7 @@
     <!-- required for the MulticastLock used by shared network discovery -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
-    <!-- Fork: the Export / Import page writes its backup .zip into the folder 白い熊 picks (a real
+    <!-- Fork: the Export / Import page writes its backup .zip into the directory 白い熊 picks (a real
          path, not a SAF tree), and 自由作業盤's 保存復元 run may hand this app an absolute `path` to
          write to. Both need All-Files-Access — the same reason renrakusaki and kxkb declare it. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
@@ -87,6 +87,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.FlyingCarpet">
@@ -204,6 +205,17 @@
         <meta-data android:name="shiroikuma.automation.contract" android:value="2" />
         <meta-data android:name="shiroikuma.automation.format" android:value="1" />
         <meta-data android:name="shiroikuma.automation.min_format" android:value="1" />
+
+        <!-- Fork: the app's language (UI page → App language). Below Android 13 the system keeps
+             no per-app language, so AppCompat keeps the choice itself through this service. -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
 
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"

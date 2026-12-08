@@ -50,7 +50,7 @@ import org.json.JSONObject
  * A descriptor is also a capability that **expires when it is closed**.
  *
  * It also means the automation path no longer needs `MANAGE_EXTERNAL_STORAGE`. This app still holds
- * it for the Export/Import page's own folder and for the receiver's absolute `path` extra, but the
+ * it for the Export/Import page's own directory and for the receiver's absolute `path` extra, but the
  * data door does not depend on it.
  */
 class AutomationProvider : ContentProvider() {

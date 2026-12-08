@@ -18,6 +18,8 @@ use flying_carpet_core::{
     lanes::{Lane, LaneBoard, LaneId, LaneRefusal, SendAdmission},
     FileConflictAnswer, FileConflictChoice, SendFile, Transfer, UI,
 };
+// fork: the messages this app shows, in the chosen language (see core/src/i18n.rs)
+use flying_carpet_core::{i18n::tr, trf};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -315,7 +317,7 @@ pub fn request_send(
     match run_now {
         Some(pending) => spawn_send(app.clone(), id, peer_name, pending),
         None => LaneUi::for_lane(app.clone(), id, &peer_name)
-            .output("Queued. It starts when the transfer before it ends."),
+            .output(tr("Queued. It starts when the transfer before it ends.", "順番待ちです。前の転送が終わると始まります。")),
     }
     Ok(())
 }
@@ -346,12 +348,12 @@ fn spawn_send(app: AppHandle, id: LaneId, peer_name: String, pending: PendingSen
                 &mut conflict_rx,
             ) => {
                 if let Err(e) = &result {
-                    ui.output(&format!("Transfer error: {}", e));
+                    ui.output(&trf!("Transfer error: {}", "転送のエラー: {}", e));
                 }
                 result.is_ok()
             }
             _ = cancelled(cancel_rx) => {
-                ui.output("Transfer cancelled.");
+                ui.output(tr("Transfer cancelled.", "転送をキャンセルしました。"));
                 false
             }
         };
@@ -458,10 +460,10 @@ pub fn spawn_receive(app: AppHandle, tcp: TcpStream, addr: SocketAddr) {
                 if let Err(e) = result {
                     // Includes the ordinary case of a stranger connecting: they cannot get
                     // past the hello without a key of ours, and this is where that surfaces.
-                    ui.output(&format!("Transfer from {} ended: {}", addr, e));
+                    ui.output(&trf!("Transfer from {} ended: {}", "{} からの転送が終わりました: {}", addr, e));
                 }
             }
-            _ = cancelled(cancel_rx) => ui.output("Transfer cancelled."),
+            _ = cancelled(cancel_rx) => ui.output(tr("Transfer cancelled.", "転送をキャンセルしました。")),
         }
     });
 }
@@ -501,7 +503,7 @@ pub fn lane_cancel(app: AppHandle, lanes: State<LanesState>, lane: LaneId) {
             let _ = cancel.send(());
         }
         Found::Queued(peer_name) => {
-            LaneUi::for_lane(app.clone(), lane, &peer_name).output("Queued transfer cancelled.");
+            LaneUi::for_lane(app.clone(), lane, &peer_name).output(tr("Queued transfer cancelled.", "順番待ちの転送をキャンセルしました。"));
             end_lane(&app, lane);
         }
         Found::Gone => {}

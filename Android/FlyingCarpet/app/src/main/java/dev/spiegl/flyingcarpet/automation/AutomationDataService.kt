@@ -1,6 +1,8 @@
 package dev.spiegl.flyingcarpet.automation
 
 import android.app.Notification
+import dev.spiegl.flyingcarpet.AppLanguage
+import dev.spiegl.flyingcarpet.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -180,7 +182,7 @@ class AutomationDataService : Service() {
      * that failed halfway would otherwise import half an archive, and a half-restored app is worse
      * than one that refused.
      *
-     * The spool goes in `cacheDir` — this app's own private storage, never the backup folder, so a
+     * The spool goes in `cacheDir` — this app's own private storage, never the backup directory, so a
      * restore can never leave something behind that looks like a backup.
      */
     private fun runImport(fd: ParcelFileDescriptor, reply: (String) -> Unit) {
@@ -244,11 +246,14 @@ class AutomationDataService : Service() {
     }
 
     private fun notification(importing: Boolean): Notification {
+        // A service is no activity: below Android 13 its strings follow the app's language only
+        // through AppLanguage.localized.
+        val text = AppLanguage.localized(this)
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "自動化データ", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, text.getString(R.string.ui_a_channel), NotificationManager.IMPORTANCE_LOW),
         )
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle(if (importing) "データを戻しています" else "データを書き出しています")
+            .setContentTitle(text.getString(if (importing) R.string.ui_a_importing else R.string.ui_a_exporting))
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setOngoing(true)
             .build()

@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  *
  * - `<pkg>.action.EXPORT_STATE`: run the ordinary category-ZIP export ([Backup]) with no Activity and
  *   no user interaction. Extras (all String): `token` (optional in v2 — see [AutomationAuth]), `path`
- *   (optional absolute directory, wins over the app's configured backup folder), `items` (optional
+ *   (optional absolute directory, wins over the app's configured backup directory), `items` (optional
  *   comma list of [Cat] ids; absent/empty = every category, which is also this app's default set),
  *   `progress_action` (optional — see below), plus the reply trio `reply_action` / `reply_package` /
  *   `reply_id`.
@@ -183,7 +183,7 @@ class StateExportReceiver : BroadcastReceiver() {
             // a failure, a cancel, or an exception on the way to either.
             var part: File? = null
             try {
-                // Directory precedence: the `path` extra → the app's configured folder → error.
+                // Directory precedence: the `path` extra → the app's configured directory → error.
                 val dirPath = pathOverride.ifEmpty { Backup.exportDir(app).orEmpty() }
                 if (dirPath.isEmpty()) {
                     reply("ERROR:no-directory")

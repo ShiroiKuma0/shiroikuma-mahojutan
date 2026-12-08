@@ -56,11 +56,11 @@ class LinkStateUnitTest {
 
     @Test
     fun theSentenceNamesTheDeviceTheWidthAndTheRate() {
-        assertEquals(
-            "sktx is receiving from the access point on a 20 MHz channel at 172 Mbit/s, " +
-                "while the network runs on 160 MHz.",
-            LinkState.parse(narrow)!!.sentence("sktx", phoneSending = true),
-        )
+        // The sentence itself is a translated resource; what it is filled with is checked here.
+        val state = LinkState.parse(narrow)!!
+        assertEquals(20, state.hop(phoneSending = true).mhz)
+        assertEquals("172 Mbit/s", LinkState.mbit(state.hop(phoneSending = true).mbps))
+        assertEquals(160, state.channelMhz)
     }
 
     @Test

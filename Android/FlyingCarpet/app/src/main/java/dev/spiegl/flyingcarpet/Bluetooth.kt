@@ -155,6 +155,7 @@ interface BluetoothDelegate {
 
 class Bluetooth(val application: Application, private val delegate: BluetoothDelegate): BluetoothDelegate by delegate {
 
+
     lateinit var bluetoothManager: BluetoothManager
     lateinit var bluetoothGattServer: BluetoothGattServer
     lateinit var service: BluetoothGattService
@@ -198,8 +199,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         val ticker = object : Runnable {
             override fun run() {
                 val seconds = (SystemClock.elapsedRealtime() - started) / 1000
-                val heard = if (heardDevices.isEmpty()) "" else ", ${heardDevices.size} devices heard"
-                outputText("$what... (${seconds}s$heard)")
+                outputText(
+                    if (heardDevices.isEmpty()) str(R.string.pair_ble_ticker, what, seconds)
+                    else plural(R.plurals.pair_ble_ticker_heard, heardDevices.size, what, seconds, heardDevices.size)
+                )
                 waitHandler.postDelayed(this, 3000)
             }
         }
@@ -277,10 +280,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             if (!removed) {
                 bluetoothReceiver.clearingBond = false
             }
-            outputText(if (removed) "Cleared pairing with peer" else "Could not clear pairing with peer")
+            outputText(str(if (removed) R.string.pair_ble_cleared else R.string.pair_ble_not_cleared))
         } catch (e: Exception) {
             bluetoothReceiver.clearingBond = false
-            outputText("Could not clear pairing with peer: ${e.javaClass.simpleName}")
+            outputText(str(R.string.pair_ble_not_cleared_why, e.javaClass.simpleName))
         }
     }
 
@@ -308,7 +311,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         // null if Bluetooth was switched off between the connection and this call
         bluetoothManager.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertiseCallback)
         stopWaitTicker()
-        outputText("Peer found us, stopped advertising")
+        outputText(str(R.string.pair_ble_found_us))
     }
 
     fun stop(application: Context) {
@@ -451,7 +454,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 // tearingDown means no transfer owns the BLE stack; exchangeComplete means this
                 // one is already past the point where Bluetooth has anything left to contribute.
                 if (!bluetoothReceiver.tearingDown && !bluetoothReceiver.exchangeComplete) {
-                    outputText("A device connected over Bluetooth")
+                    outputText(str(R.string.pair_ble_device_connected))
                 } else {
                     Log.i("Bluetooth", "LE connection while idle or after the exchange; not announcing")
                 }
@@ -486,12 +489,12 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 // there forever. Measured on 白い熊's phone 2026-08-08: bond failed at 12:37:38,
                 // and four minutes later the phone still had a live GATT server, an open transfer
                 // and an empty advertisement list while the PC rescanned.
-                outputText("The other device disconnected before we finished — advertising again")
+                outputText(str(R.string.pair_ble_disconnected_early))
                 advertise()
             } else {
                 // Not a failure: the BLE link has done its job by this point and is released so
                 // the transfer can move to WiFi. Worded so it does not read as an error.
-                outputText("Bluetooth connection released")
+                outputText(str(R.string.pair_ble_released))
             }
         }
 
@@ -517,7 +520,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             when (characteristic.uuid) {
                 // tell peer we're android
                 OS_CHARACTERISTIC_UUID -> {
-                    outputText("Receiving device asked what we are, told it Android")
+                    outputText(str(R.string.pair_ble_told_os))
                     // Fork: with a paired session running, the answer carries this device's
                     // id too, so the far end can pick the pair key. See bleOsValue().
                     bluetoothGattServer.sendResponse(
@@ -528,8 +531,8 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 SSID_CHARACTERISTIC_UUID -> {
                     val (ssid, _) = getWifiInfo()
                     outputText(
-                        if (ssid.isEmpty()) "It asked for our network name before the hotspot was ready; it will ask again"
-                        else "Gave it our network name ($ssid)"
+                        if (ssid.isEmpty()) str(R.string.pair_ble_ssid_not_ready)
+                        else str(R.string.pair_ble_gave_ssid, ssid)
                     )
                     bluetoothGattServer.sendResponse(
                         device, requestId, BluetoothGatt.GATT_SUCCESS, 0, ssid.toByteArray()
@@ -538,13 +541,13 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 PASSWORD_CHARACTERISTIC_UUID -> {
                     val (_, password) = getWifiInfo()
                     stopWaitTicker()
-                    outputText("Gave it our password — it should join the hotspot now")
+                    outputText(str(R.string.pair_ble_gave_password))
                     bluetoothGattServer.sendResponse(
                         device, requestId, BluetoothGatt.GATT_SUCCESS, 0, password.toByteArray()
                     )
                 }
                 else -> {
-                    outputText("Invalid characteristic")
+                    outputText(str(R.string.pair_ble_invalid_characteristic))
                     bluetoothGattServer.sendResponse(
                         device,
                         requestId,
@@ -614,14 +617,14 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                         // of twenty seconds, and only then writes us the details. Say so, rather
                         // than leaving the log looking stalled. In shared network mode there is no
                         // hotspot to wait on -- only the password, which arrives right away.
-                        outputText("The other device is $os")
+                        outputText(str(R.string.pair_ble_peer_os, os))
                         if (usingSharedNetwork()) {
-                            outputText("Waiting for it to send us the password...")
-                            startWaitTicker("Waiting for the password over Bluetooth")
+                            outputText(str(R.string.pair_ble_waiting_password))
+                            startWaitTicker(str(R.string.pair_ble_tick_password))
                         } else {
-                            outputText("It is setting up its hotspot now — that takes a few seconds, since it has to drop its own WiFi first")
-                            outputText("Waiting for it to send us the network name and password...")
-                            startWaitTicker("Waiting for the other device's hotspot details")
+                            outputText(str(R.string.pair_ble_peer_setting_up))
+                            outputText(str(R.string.pair_ble_waiting_details))
+                            startWaitTicker(str(R.string.pair_ble_tick_hotspot_details))
                         }
                         gotPeer(os)
                     }
@@ -633,10 +636,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                     if (value != null) {
                         val theirSsid = value.toString(Charsets.UTF_8)
                         outputText(
-                            if (usingSharedNetwork()) "Waiting for the password"
-                            else "Its hotspot will be $theirSsid — waiting for the password"
+                            if (usingSharedNetwork()) str(R.string.pair_ble_waiting_password_short)
+                            else str(R.string.pair_ble_hotspot_will_be, theirSsid)
                         )
-                        startWaitTicker("Waiting for the password over Bluetooth")
+                        startWaitTicker(str(R.string.pair_ble_tick_password))
                         gotSsid(theirSsid)
                     }
                 }
@@ -644,14 +647,14 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                     if (value != null) {
                         stopWaitTicker()
                         outputText(
-                            if (usingSharedNetwork()) "Got the password over Bluetooth"
-                            else "Got the password — joining its hotspot next"
+                            if (usingSharedNetwork()) str(R.string.pair_ble_got_password)
+                            else str(R.string.pair_ble_got_password_joining)
                         )
                         gotPassword(value.toString(Charsets.UTF_8))
                     }
                 }
                 else -> {
-                    outputText("Invalid characteristic")
+                    outputText(str(R.string.pair_ble_invalid_characteristic))
                     bluetoothGattServer.sendResponse(
                         device,
                         requestId,
@@ -687,7 +690,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         // rather than crash — this used to be an unguarded platform-type dereference.
         val bluetoothLeAdvertiser = bluetoothManager.adapter?.bluetoothLeAdvertiser
         if (bluetoothLeAdvertiser == null) {
-            outputText("Bluetooth advertiser unavailable. Is Bluetooth turned on?")
+            outputText(str(R.string.pair_ble_no_advertiser))
             active = false
             bluetoothFailed()
             return
@@ -716,7 +719,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             .addServiceUuid(ParcelUuid(SERVICE_UUID))
             .build()
         if (nameBytes > MAX_ADVERTISED_NAME_BYTES) {
-            outputText("Bluetooth name is $nameBytes bytes, advertising without it")
+            outputText(str(R.string.pair_ble_name_too_long, nameBytes))
         }
         bluetoothLeAdvertiser.startAdvertising(settings, data, advertiseCallback)
     }
@@ -726,15 +729,15 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             super.onStartSuccess(settingsInEffect)
             _status.postValue(true)
             advertising = true
-            outputText("Advertiser started")
-            outputText("Nothing happens here until the other device starts its transfer and finds us.")
-            startWaitTicker("Advertising over Bluetooth, waiting for the other device to connect")
+            outputText(str(R.string.pair_ble_advertiser_started))
+            outputText(str(R.string.pair_ble_nothing_until))
+            startWaitTicker(str(R.string.pair_ble_tick_advertising))
         }
 
         override fun onStartFailure(errorCode: Int) {
             super.onStartFailure(errorCode)
-            outputText("Advertiser failed to start: ${advertiseErrorName(errorCode)}")
-            outputText("Bluetooth turned off. Select the other device's OS, then pick your files again.")
+            outputText(str(R.string.pair_ble_advertiser_failed, advertiseErrorName(errorCode)))
+            outputText(str(R.string.pair_ble_off_pick_files))
             advertising = false
             active = false
             bluetoothFailed()
@@ -744,20 +747,20 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
     // android documents exactly five failure codes; anything else is the vendor stack's own status
     // leaking through the framework wrapper, so print the number rather than pretending to know it
     private fun advertiseErrorName(code: Int) = when (code) {
-        AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE -> "advertisement too large ($code)"
-        AdvertiseCallback.ADVERTISE_FAILED_TOO_MANY_ADVERTISERS -> "too many advertisers ($code)"
-        AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED -> "already started ($code)"
-        AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR -> "internal error ($code)"
-        AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> "not supported by this device ($code)"
-        else -> "vendor error $code"
+        AdvertiseCallback.ADVERTISE_FAILED_DATA_TOO_LARGE -> str(R.string.pair_ble_err_too_large, code)
+        AdvertiseCallback.ADVERTISE_FAILED_TOO_MANY_ADVERTISERS -> str(R.string.pair_ble_err_too_many, code)
+        AdvertiseCallback.ADVERTISE_FAILED_ALREADY_STARTED -> str(R.string.pair_ble_err_already_started, code)
+        AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR -> str(R.string.pair_ble_err_internal, code)
+        AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> str(R.string.pair_ble_err_unsupported, code)
+        else -> str(R.string.pair_ble_err_vendor, code)
     }
 
     private fun scanErrorName(code: Int) = when (code) {
-        ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "already started ($code)"
-        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "registration failed ($code)"
-        ScanCallback.SCAN_FAILED_INTERNAL_ERROR -> "internal error ($code)"
-        ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED -> "not supported by this device ($code)"
-        else -> "vendor error $code"
+        ScanCallback.SCAN_FAILED_ALREADY_STARTED -> str(R.string.pair_ble_err_already_started, code)
+        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> str(R.string.pair_ble_err_registration, code)
+        ScanCallback.SCAN_FAILED_INTERNAL_ERROR -> str(R.string.pair_ble_err_internal, code)
+        ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED -> str(R.string.pair_ble_err_unsupported, code)
+        else -> str(R.string.pair_ble_err_vendor, code)
     }
 
     // central
@@ -782,7 +785,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             && ActivityCompat.checkSelfPermission(application, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED)
         {
-            outputText("Missing permission BLUETOOTH_SCAN")
+            outputText(str(R.string.pair_ble_missing_scan_permission))
             return
         }
         // Before API 31 a scan needs the system location toggle on, not just the location
@@ -792,9 +795,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         // would be asking for something the app doesn't need.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !locationEnabled()) {
             outputText(
-                "Location is turned off. This version of Android requires it to find Bluetooth " +
-                    "devices. Turn it on, or turn Bluetooth off here and use the QR code or " +
-                    "password instead."
+                str(R.string.pair_ble_location_off)
             )
         }
         val scanFilter = ScanFilter.Builder()
@@ -832,9 +833,9 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         heardDevices.clear()
         bluetoothLeScanner.startScan(listOf(scanFilter), scanSettings, leScanCallback)
         _status.postValue(true)
-        outputText("Scanning for Bluetooth peripherals...")
-        outputText("The other device has to be advertising -- start the transfer there too.")
-        startWaitTicker("Looking for the other device over Bluetooth")
+        outputText(str(R.string.pair_ble_scanning))
+        outputText(str(R.string.pair_ble_peer_must_advertise))
+        startWaitTicker(str(R.string.pair_ble_tick_looking))
         scheduleUnfilteredFallback(scanSettings)
         scheduleRescan(scanSettings)
     }
@@ -902,8 +903,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 return@Runnable
             }
             outputText(
-                "Nothing matched the filtered scan; looking at every Bluetooth device instead "
-                        + "(${heardDevices.size} heard so far)"
+                str(R.string.pair_ble_unfiltered, heardDevices.size)
             )
             try {
                 bluetoothLeScanner.stopScan(leScanCallback)
@@ -932,7 +932,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && ActivityCompat.checkSelfPermission(application, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED)
             {
-                outputText("Missing permission BLUETOOTH_SCAN")
+                outputText(str(R.string.pair_ble_missing_scan_permission))
                 return
             }
             if (result != null) {
@@ -956,10 +956,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 }
                 if (bluetoothReceiver.waitingForConnection) {
                     cancelUnfilteredFallback()
-                    outputText("Found device: ${result.device}")
+                    outputText(str(R.string.pair_ble_found_device, result.device.toString()))
                     bluetoothReceiver.waitingForConnection = false
                     bluetoothLeScanner.stopScan(this)
-                    outputText("Stopped scanning")
+                    outputText(str(R.string.pair_ble_stopped_scanning))
                     // We found them, so we connect: that makes us the central, and we come off the
                     // air so they do not connect to us at the same time.
                     weAreCentral = true
@@ -967,11 +967,11 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                         advertising = false
                         bluetoothManager.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertiseCallback)
                         weAreAdvertiser = false
-                        outputText("Taking the connecting role; stopped advertising")
+                        outputText(str(R.string.pair_ble_taking_central))
                     }
                     // the next silent stretch: pairing (if this is a first meeting), connecting,
                     // and resolving the peer's GATT database, all of it several seconds at best
-                    startWaitTicker("Connecting to the other device over Bluetooth")
+                    startWaitTicker(str(R.string.pair_ble_tick_connecting))
                     //                address = result.device.address
                     bluetoothReceiver.result = result
                     peerDevice = result.device
@@ -997,8 +997,8 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
         override fun onScanFailed(errorCode: Int) {
             Log.e("Bluetooth", "Scan failed: $errorCode")
             super.onScanFailed(errorCode)
-            outputText("Bluetooth scan failed: ${scanErrorName(errorCode)}")
-            outputText("Bluetooth turned off. Select the other device's OS, then pick your directory again.")
+            outputText(str(R.string.pair_ble_scan_failed, scanErrorName(errorCode)))
+            outputText(str(R.string.pair_ble_off_pick_directory))
             active = false
             bluetoothFailed()
         }
@@ -1108,7 +1108,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 return
             }
             if (!gatt.discoverServices()) {
-                outputText("Could not start Bluetooth service discovery ($reason).")
+                outputText(str(R.string.pair_ble_no_discovery, reason))
                 return
             }
             discoveryOutstanding = true
@@ -1189,29 +1189,26 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                             false
                         }
                         if (!bonded) {
-                            outputText("Waiting until we are paired to read the other device's details")
+                            outputText(str(R.string.pair_ble_waiting_bond))
                             return
                         }
                         if (encryptedReadRetries < MAX_ENCRYPTED_READ_RETRIES) {
                             encryptedReadRetries++
                             outputText(
-                                "We are paired, but the link is not encrypted yet — asking again "
-                                        + "($encryptedReadRetries of $MAX_ENCRYPTED_READ_RETRIES)"
+                                str(R.string.pair_ble_not_encrypted, encryptedReadRetries, MAX_ENCRYPTED_READ_RETRIES)
                             )
                             handler.postDelayed({ read(characteristic.uuid) }, 1500)
                             return
                         }
                         outputText(
-                            "The other device will not answer over this pairing. Remove this phone "
-                                    + "from the other device's Bluetooth settings AND that device "
-                                    + "from this phone's, then start the transfer again."
+                            str(R.string.pair_ble_stale_bond)
                         )
                         bluetoothFailed()
                         return
                     }
                     // without this, a failed read (e.g. after declined pairing) stalls the
                     // transfer, or propagates an empty value as the peer's OS/SSID/password
-                    outputText("Failed to read Bluetooth characteristic (status $status).")
+                    outputText(str(R.string.pair_ble_read_failed, status))
                     bluetoothFailed()
                     return
                 }
@@ -1236,12 +1233,12 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                             // which loops us back here. NO_SSID used to fall through as a
                             // final answer, which joined a hotspot derived from an empty
                             // password while the host waited forever for a real SSID read.
-                            outputText("Could not read peer's WiFi characteristic. trying again...")
+                            outputText(str(R.string.pair_ble_read_wifi_again))
                             handler.postDelayed({ read(SSID_CHARACTERISTIC_UUID) }, 1000)
                             return
                         }
                         gotSsid(ssid)
-                        bleWait("Waiting for the other device's password")
+                        bleWait(str(R.string.pair_ble_tick_peer_password))
                         // doing this here instead of in gotSsid because if peripheral had SSID
                         // written to it, we wouldn't need to call read
                         // we read the SSID, now read the password.
@@ -1262,13 +1259,13 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             ) {
                 super.onCharacteristicWrite(gatt, characteristic, status)
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    outputText("Failed to write Bluetooth characteristic (status $status).")
+                    outputText(str(R.string.pair_ble_write_failed, status))
                     bluetoothFailed()
                     return
                 }
                 when (characteristic?.uuid) {
                     OS_CHARACTERISTIC_UUID -> {
-                        outputText("Wrote OS to peer")
+                        outputText(str(R.string.pair_ble_wrote_os))
                         // The central's quiet stretch. connectToPeer() goes off to drop our WiFi
                         // and bring a hotspot up, which takes the better part of twenty seconds
                         // and prints nothing while it does -- so the receiving side's log simply
@@ -1277,18 +1274,18 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                         // matching wait since 白い熊 asked for it on 2026-08-07; this is the same
                         // courtesy for the central. Stopped by the password write below, or by
                         // whichever ticker the next phase starts.
-                        bleWait("Setting up WiFi for the transfer")
+                        bleWait(str(R.string.pair_ble_tick_setting_up_wifi))
                         connectToPeer()
                     }
                     SSID_CHARACTERISTIC_UUID -> {
-                        outputText("Wrote SSID to peer")
+                        outputText(str(R.string.pair_ble_wrote_ssid))
                         val (_, password) = getWifiInfo()
                         // outputText("Fetched password = $password")
                         write(PASSWORD_CHARACTERISTIC_UUID, password.toByteArray())
                     }
                     PASSWORD_CHARACTERISTIC_UUID -> {
                         bleWaitDone()
-                        outputText("Wrote password to peer")
+                        outputText(str(R.string.pair_ble_wrote_password))
                         // we told the peripheral the password, now just have to wait for them to join the hotspot
                     }
                 }
@@ -1310,12 +1307,12 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 // errors, and Apple cleans up; Android was the only platform that hung. See
                 // docs/bluetooth-field-guide.md.
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    outputText("Bluetooth service discovery failed with status $status.")
+                    outputText(str(R.string.pair_ble_discovery_failed, status))
                     bluetoothFailed()
                     return
                 }
                 if (gatt == null) {
-                    outputText("Bluetooth service discovery returned no GATT client.")
+                    outputText(str(R.string.pair_ble_discovery_no_client))
                     bluetoothFailed()
                     return
                 }
@@ -1325,7 +1322,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 if (exchangeComplete || tearingDown) {
                     Log.i("Bluetooth", "Discovered ${gatt.services.size} services")
                 } else {
-                    outputText("Discovered ${gatt.services.size} services")
+                    outputText(str(R.string.pair_ble_discovered_services, gatt.services.size))
                 }
                 val service = gatt.getService(SERVICE_UUID)
                 if (service == null) {
@@ -1348,9 +1345,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                         )
                     } else {
                         outputText(
-                            "Did not find the Flying Carpet service on the peer. If the other " +
-                            "device has started its transfer, try unpairing the two devices from " +
-                            "each other and running the transfer again."
+                            str(R.string.pair_ble_no_service)
                         )
                     }
                     bluetoothFailed()
@@ -1361,8 +1356,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 val password = service.getCharacteristic(PASSWORD_CHARACTERISTIC_UUID)
                 if (os == null || ssid == null || password == null) {
                     outputText(
-                        "Peer's Flying Carpet service is missing characteristics " +
-                        "(os: ${os != null}, ssid: ${ssid != null}, password: ${password != null})."
+                        str(
+                            R.string.pair_ble_missing_characteristics,
+                            "os: ${os != null}, ssid: ${ssid != null}, password: ${password != null}",
+                        )
                     )
                     bluetoothFailed()
                     return
@@ -1393,7 +1390,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 {
                     return
                 }
-                outputText("Services changed")
+                outputText(str(R.string.pair_ble_services_changed))
                 // This is the peer telling us its GATT database changed, and it is the only
                 // signal Android gives us that its cache for a *bonded* device is stale.
                 // Every peripheral removes its Flying Carpet service when a transfer ends and
@@ -1440,7 +1437,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                     // previous one left behind
                     discoveryOutstanding = false
                     connectRetries = 0
-                    outputText("Connected")
+                    outputText(str(R.string.pair_ble_connected))
                     // Both GATT connections we open — the autoConnect=false one from
                     // onScanResult and the autoConnect=true one the bond receiver opens after
                     // pairing — run discoverServices() and replay read-OS → write-OS. That
@@ -1545,17 +1542,13 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                         // CONNECTED, so `current == null` is precisely "we never got a link".
                         // gatt.close() above already ran, which is what makes a retry safe.
                         current == null && status != BluetoothGatt.GATT_SUCCESS -> {
-                            outputText("Bluetooth connection failed with status $status.")
+                            outputText(str(R.string.pair_ble_connection_failed, status))
                             connectionAttemptFailed(status)
                         }
                         else -> {
-                            outputText("Bluetooth connection failed with status $status.")
+                            outputText(str(R.string.pair_ble_connection_failed, status))
                             if (status == 133) {
-                                outputText(
-                                    "Status 133 is Android's generic GATT failure. If it keeps " +
-                                    "happening, restart Flying Carpet on this device; if it " +
-                                    "still fails, unpair the two devices from each other."
-                                )
+                                outputText(str(R.string.pair_ble_status_133))
                             }
                             bluetoothFailed()
                         }
@@ -1603,10 +1596,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 lastAnnouncedBondState = bondState ?: -1
                 when (bondState) {
                     BluetoothDevice.BOND_BONDING ->
-                        outputText("Pairing with the other device — accept the passkey on BOTH")
-                    BOND_BONDED -> outputText("Paired with the other device")
+                        outputText(str(R.string.pair_ble_bonding))
+                    BOND_BONDED -> outputText(str(R.string.pair_ble_bonded))
                     BluetoothDevice.BOND_NONE ->
-                        outputText("Pairing did not complete — it may ask again")
+                        outputText(str(R.string.pair_ble_bond_incomplete))
                 }
             }
             if (bondState != BOND_BONDED) {
@@ -1618,7 +1611,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 if (bondState == BOND_NONE && previousBondState == BOND_BONDING
                     && peerDevice != null && peerDevice?.address == result?.device?.address
                 ) {
-                    outputText("Bluetooth pairing failed or was declined.")
+                    outputText(str(R.string.pair_ble_bond_failed))
                     bluetoothFailed()
                 } else {
                     Log.i("Bluetooth", "Not bonded")
@@ -1642,7 +1635,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             if (liveGatt != null) {
                 val retry = pendingRead
                 if (retry != null) {
-                    outputText("Paired — asking the other device for its details again")
+                    outputText(str(R.string.pair_ble_bonded_asking))
                     read(retry)
                 } else {
                     // Nothing is waiting on the bond yet: service discovery is still in flight and
@@ -1710,16 +1703,14 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 if (readRetries < MAX_LOST_READ_RETRIES) {
                     readRetries++
                     outputText(
-                        "No answer to our request yet — asking again "
-                                + "($readRetries of $MAX_LOST_READ_RETRIES)"
+                        str(R.string.pair_ble_no_answer_retry, readRetries, MAX_LOST_READ_RETRIES)
                     )
                     read(characteristicUuid)
                 } else {
                     readRetries = 0
                     pendingRead = null
                     outputText(
-                        "The other device is connected but will not answer. Start the transfer "
-                                + "again on both devices."
+                        str(R.string.pair_ble_connected_silent)
                     )
                     bluetoothFailed()
                 }
@@ -1739,7 +1730,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && ActivityCompat.checkSelfPermission(application, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
             {
-                outputText("No permission")
+                outputText(str(R.string.pair_ble_no_permission))
                 return
             }
             // Three ways this used to do nothing whatsoever, none of them printing anything: a
@@ -1767,12 +1758,12 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             val characteristic = characteristicFor(characteristicUuid)
             if (gatt == null) {
                 Log.e("Bluetooth", "read($characteristicUuid): no gatt")
-                outputText("Could not read $characteristicUuid: no Bluetooth connection.")
+                outputText(str(R.string.pair_ble_read_no_connection, characteristicUuid.toString()))
                 return
             }
             if (characteristic == null) {
                 Log.e("Bluetooth", "read($characteristicUuid): characteristic not discovered")
-                outputText("Could not read $characteristicUuid: characteristic not discovered.")
+                outputText(str(R.string.pair_ble_read_not_discovered, characteristicUuid.toString()))
                 return
             }
             pendingRead = characteristicUuid
@@ -1784,13 +1775,13 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             // deliberately coexist and either can be mid-operation -- so try once more after the
             // queue has had a moment, without blocking this thread.
             Log.e("Bluetooth", "readCharacteristic($characteristicUuid) returned false, retrying")
-            outputText("Bluetooth read of $characteristicUuid was rejected (queue busy); retrying")
+            outputText(str(R.string.pair_ble_read_busy, characteristicUuid.toString()))
             handler.postDelayed({
                 val retryGatt = bluetoothGatt
                 if (retryGatt == null || !retryGatt.readCharacteristic(characteristic)) {
                     pendingRead = null
                     Log.e("Bluetooth", "readCharacteristic($characteristicUuid) returned false again")
-                    outputText("The other device would not answer. Turn Bluetooth off and on, then try again.")
+                    outputText(str(R.string.pair_ble_read_gave_up))
                     bluetoothFailed()
                 }
             }, 500)
@@ -1806,15 +1797,10 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             val device = result?.device
             if (device == null || connectRetries >= MAX_CONNECT_RETRIES) {
                 outputText(
-                    "The other device would not accept a Bluetooth connection (error $status). " +
-                            "Start receiving again to try afresh."
+                    str(R.string.pair_ble_connect_refused, status)
                 )
                 if (status == 133) {
-                    outputText(
-                        "Status 133 is Android's generic GATT failure. If it keeps happening, " +
-                        "restart Flying Carpet on this device; if it still fails, unpair the two " +
-                        "devices from each other."
-                    )
+                    outputText(str(R.string.pair_ble_status_133))
                 }
                 connectRetries = 0
                 waitingForConnection = false
@@ -1822,7 +1808,7 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 return
             }
             connectRetries += 1
-            outputText("It did not accept the connection (error $status) — trying again ($connectRetries of $MAX_CONNECT_RETRIES)")
+            outputText(str(R.string.pair_ble_connect_retry, status, connectRetries, MAX_CONNECT_RETRIES))
             Handler(Looper.getMainLooper()).postDelayed({
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                     || ActivityCompat.checkSelfPermission(application, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
@@ -1873,11 +1859,11 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
             val gatt = bluetoothGatt
             val characteristic = characteristicFor(characteristicUuid)
             if (gatt == null) {
-                outputText("Could not write $characteristicUuid: no Bluetooth connection.")
+                outputText(str(R.string.pair_ble_write_no_connection, characteristicUuid.toString()))
                 return
             }
             if (characteristic == null) {
-                outputText("Could not write $characteristicUuid: characteristic not discovered.")
+                outputText(str(R.string.pair_ble_write_not_discovered, characteristicUuid.toString()))
                 return
             }
             // One write per call, retried through the handler -- the same double-issue bug read()
@@ -1889,12 +1875,12 @@ class Bluetooth(val application: Application, private val delegate: BluetoothDel
                 return
             }
             Log.e("Bluetooth", "writeCharacteristic($characteristicUuid) failed, retrying")
-            outputText("Bluetooth write of $characteristicUuid was rejected (queue busy); retrying")
+            outputText(str(R.string.pair_ble_write_busy, characteristicUuid.toString()))
             handler.postDelayed({
                 val retryGatt = bluetoothGatt
                 if (retryGatt == null
                     || !writeCharacteristicCompat(retryGatt, characteristic, value, writeType)) {
-                    outputText("Could not send our details to the other device. Turn Bluetooth off and on, then try again.")
+                    outputText(str(R.string.pair_ble_write_gave_up))
                     bluetoothFailed()
                 }
             }, 500)

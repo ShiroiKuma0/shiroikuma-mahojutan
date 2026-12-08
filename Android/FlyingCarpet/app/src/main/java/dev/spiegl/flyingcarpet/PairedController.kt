@@ -47,6 +47,7 @@ class PairedController(
 ) {
     val pairing = Pairing(context)
 
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val app: Application get() = context.applicationContext as Application
     private var responder: PresenceResponder? = null
@@ -108,9 +109,7 @@ class PairedController(
             // Named rather than vague: mobile data is not a local network, and a phone with
             // Wi-Fi off looks identical to one with a broken feature otherwise.
             viewModel.outputText(
-                "Not on a Wi-Fi or wired network, so paired devices cannot be reached. " +
-                    "Mobile data does not count — two devices are never on the same local " +
-                    "network over it."
+                str(R.string.pair_ctl_no_network_listen)
             )
             return
         }
@@ -130,8 +129,7 @@ class PairedController(
                 // so rather than be silently unreachable, which is the exact failure this
                 // feature exists to remove.
                 viewModel.outputText(
-                    "Cannot receive from paired devices: ${e.message}. Port $PRESENCE_PORT " +
-                        "may be in use."
+                    str(R.string.pair_ctl_cannot_listen, e.message.orEmpty(), PRESENCE_PORT)
                 )
             }
         }
@@ -240,16 +238,15 @@ class PairedController(
         }
         if (keys.isEmpty()) {
             viewModel.outputText(
-                if (deviceId == null) "Not paired with anything yet, so there is nothing to look for."
-                else "No pairing key is stored for that device; pair it again."
+                if (deviceId == null) str(R.string.pair_ctl_nothing_to_look_for)
+                else str(R.string.pair_no_key)
             )
             return emptyList()
         }
         val endpoint = presenceEndpoint(context)
         if (endpoint == null) {
             viewModel.outputText(
-                "Not on a Wi-Fi or wired network, so there is nowhere to look. Mobile data " +
-                    "does not count — two devices are never on the same local network over it."
+                str(R.string.pair_ctl_no_network_look)
             )
             return emptyList()
         }
@@ -258,8 +255,10 @@ class PairedController(
         // presented (白い熊, 2026-09-11): every probe went out on the carrier's interface and
         // the log said nothing at all.
         viewModel.outputText(
-            "Looking for paired devices on ${endpoint.nic.name} " +
-                "(${endpoint.ip.hostAddress}/${endpoint.prefixLength})..."
+            str(
+                R.string.pair_ctl_looking_on, endpoint.nic.name,
+                "${endpoint.ip.hostAddress}/${endpoint.prefixLength}",
+            )
         )
         var found = presenceProbe(keys, identity(), endpoint, SCAN_WINDOW_MS, sweep = false)
         if (found.size < keys.size) {
@@ -267,10 +266,12 @@ class PairedController(
         }
         viewModel.outputText(
             if (found.isEmpty()) {
-                "No paired devices answered. Check the other device has this app open and is " +
-                    "on the same Wi-Fi."
+                str(R.string.pair_ctl_none_answered)
             } else {
-                "Found ${found.size}: " + found.joinToString(", ") { it.name.ifEmpty { "unnamed" } }
+                str(
+                    R.string.pair_ctl_found, found.size,
+                    found.joinToString(", ") { it.name.ifEmpty { str(R.string.pair_ctl_unnamed) } },
+                )
             }
         )
         for (peer in found) {
@@ -325,12 +326,12 @@ class PairedController(
     private suspend fun askPeerToHost(peer: PairedPeer, key: ByteArray): Boolean {
         val address = peer.lastIp ?: locate(peer.deviceId)
         if (address != null) {
-            viewModel.outputText("Asking ${peer.displayName} to raise its hotspot...")
+            viewModel.outputText(str(R.string.pair_ctl_asking_hotspot, peer.displayName))
             if (requestOverLan(peer, address, key)) return true
-            viewModel.outputText("Could not reach it over this network; trying Bluetooth.")
+            viewModel.outputText(str(R.string.pair_ctl_trying_bluetooth))
         } else {
             viewModel.outputText(
-                "${peer.displayName} is not reachable over this network; trying Bluetooth."
+                str(R.string.pair_ctl_unreachable_trying_bluetooth, peer.displayName)
             )
         }
         return wakeOverBluetooth()
@@ -495,7 +496,7 @@ class PairedController(
                 kotlinx.coroutines.delay(LINK_CONFIRM_MS)
                 val second = linkStatus(peer)?.takeIf { it.isNarrowFor(lane.sending) }
                 if (second != null && lane.state == PairedLane.State.RUNNING && !lane.cancelled) {
-                    lane.outputText("Narrow Wi-Fi channel: " + second.sentence(peer.displayName, lane.sending))
+                    lane.outputText(str(R.string.pair_ctl_narrow_line, second.sentence(peer.displayName, lane.sending)))
                     LinkDoctor.raise(peer, lane, second)
                     return
                 }
@@ -511,8 +512,7 @@ class PairedController(
     private fun wakeOverBluetooth(): Boolean {
         if (!viewModel.bluetooth.active) {
             viewModel.outputText(
-                "Bluetooth is off, so the other device cannot be told. Turn on the Bluetooth " +
-                    "switch, or start the transfer on that device instead."
+                str(R.string.pair_ctl_bluetooth_off)
             )
             return false
         }
@@ -525,7 +525,7 @@ class PairedController(
     fun overHotspot(peer: PairedPeer, sending: Boolean, receiveDir: Uri?, onFinished: () -> Unit) {
         val key = pairing.keyFor(peer.deviceId)
         if (key == null) {
-            viewModel.outputText("No pairing key is stored for ${peer.displayName}; pair it again.")
+            viewModel.outputText(str(R.string.pair_ctl_no_key_for, peer.displayName))
             onFinished()
             return
         }
@@ -544,7 +544,7 @@ class PairedController(
             PeerOs.MACOS -> Peer.macOS
             PeerOs.WINDOWS -> Peer.Windows
             null -> {
-                viewModel.outputText("Don't know what kind of device ${peer.displayName} is; scan for it again.")
+                viewModel.outputText(str(R.string.pair_ctl_unknown_os, peer.displayName))
                 onFinished()
                 return
             }
@@ -579,8 +579,7 @@ class PairedController(
         )
         viewModel.transferIsRunning = true
         viewModel.outputText(
-            "Setting up a hotspot with ${peer.displayName}. No password is needed — both " +
-                "devices work it out from the pairing."
+            str(R.string.pair_ctl_setting_up_hotspot, peer.displayName)
         )
         if (sending) {
             // Signal first, then join. joinHotspot() polls for the access point for twenty
@@ -645,8 +644,7 @@ class PairedController(
         val key = peer?.let { pairing.keyFor(it.deviceId) }
         if (peer == null || key == null) {
             viewModel.outputText(
-                "A device made contact over a hotspot request, but it is not paired with " +
-                    "this one. Pair the two first."
+                str(R.string.pair_ctl_hotspot_unpaired)
             )
             return false
         }
@@ -654,8 +652,7 @@ class PairedController(
         val destination = peer.receiveDir?.let(Uri::parse) ?: receiveDirProvider()
         if (destination == null) {
             viewModel.outputText(
-                "A paired device wants to send over a hotspot, but no directory has been chosen " +
-                    "to receive into. Pick one and try again."
+                str(R.string.pair_ctl_hotspot_no_directory)
             )
             return false
         }
@@ -670,7 +667,7 @@ class PairedController(
         }
         viewModel.receiveDir = destination
         rearmForHotspot(peer, key, sending = false)
-        viewModel.outputText("${peer.displayName} is sending over a hotspot — nothing to do here.")
+        viewModel.outputText(str(R.string.pair_ctl_sending_over_hotspot, peer.displayName))
         return true
     }
 
@@ -709,9 +706,7 @@ class PairedController(
     private fun lanesBlockHotspot(): Boolean {
         if (!TransferLanes.anyActive) return false
         viewModel.outputText(
-            "A hotspot transfer cannot start while transfers over this network are running " +
-                "or queued — it would take the Wi-Fi away from them. Wait for them to finish, " +
-                "or cancel them."
+            str(R.string.pair_ctl_lanes_block_hotspot)
         )
         return true
     }
@@ -827,7 +822,7 @@ class PairedController(
             // far — a stale key, a refusal — is the other device's news, and it has said so
             // there.
             if (lane.state == PairedLane.State.RUNNING && !lane.cancelled) {
-                lane.outputText("Transfer error: ${e.message}")
+                lane.outputText(str(R.string.pair_transfer_error, e.message.orEmpty()))
             }
         } finally {
             watcher.cancel()
@@ -875,12 +870,12 @@ class PairedController(
             for (file in files) {
                 streams.add(
                     app.contentResolver.openInputStream(file.uri)
-                        ?: throw Exception("Could not open ${file.name ?: "a file"} again.")
+                        ?: throw Exception(str(R.string.pair_ctl_cannot_reopen, file.name ?: str(R.string.pair_arrival_a_file)))
                 )
             }
         } catch (e: Exception) {
             streams.forEach { runCatching { it.close() } }
-            viewModel.outputText("Could not restart the transfer: ${e.message}")
+            viewModel.outputText(str(R.string.pair_ctl_restart_failed, e.message.orEmpty()))
             return
         }
         startSend(peer, files.toMutableList(), streams, paths.toMutableList()) { }
@@ -895,15 +890,14 @@ class PairedController(
     ) {
         val key = pairing.keyFor(peer.deviceId)
         if (key == null) {
-            viewModel.outputText("No pairing key is stored for ${peer.displayName}; pair it again.")
+            viewModel.outputText(str(R.string.pair_ctl_no_key_for, peer.displayName))
             streams.forEach { runCatching { it.close() } }
             onFinished()
             return
         }
         if (TransferLanes.primaryRunning) {
             viewModel.outputText(
-                "A hotspot or password transfer is running, and it has the Wi-Fi to itself. " +
-                    "Send to ${peer.displayName} when it has finished."
+                str(R.string.pair_ctl_primary_running, peer.displayName)
             )
             streams.forEach { runCatching { it.close() } }
             onFinished()
@@ -932,18 +926,24 @@ class PairedController(
             peerName = peer.displayName,
         )
         val count = lane.files.size
-        val what = if (count == 1) lane.files[0].name ?: "one file" else "$count files"
+        val name = if (count == 1) lane.files[0].name else null
         if (TransferLanes.enqueue(lane)) {
-            lane.outputText("Queued $what. It starts as soon as it can.")
+            lane.outputText(
+                if (name != null) str(R.string.pair_ctl_queued_named, name)
+                else plural(R.plurals.pair_ctl_queued_files, count, count)
+            )
         } else {
-            lane.outputText("Sending $what.")
+            lane.outputText(
+                if (name != null) str(R.string.pair_ctl_sending_named, name)
+                else plural(R.plurals.pair_ctl_sending_files, count, count)
+            )
         }
         lane.job = scope.launch {
             try {
                 TransferLanes.awaitTurn(lane)
                 var connected = peer.lastIp?.let { lane.connectToPairedPeer(it) } == true
                 if (!connected) {
-                    lane.outputText("Looking for ${peer.displayName} on this network...")
+                    lane.outputText(str(R.string.pair_ctl_looking_for, peer.displayName))
                     val fresh = locate(peer.deviceId)
                     if (fresh != null && fresh != peer.lastIp) {
                         connected = lane.connectToPairedPeer(fresh)
@@ -952,8 +952,7 @@ class PairedController(
                 }
                 if (!connected) {
                     throw Exception(
-                        "Could not reach ${peer.displayName}. Open the app on it, or check that both " +
-                            "devices are on the same network."
+                        str(R.string.pair_ctl_could_not_reach, peer.displayName)
                     )
                 }
                 // Beside the transfer, never in its way: it asks the PC how its Wi-Fi link
@@ -969,7 +968,7 @@ class PairedController(
                 throw e
             } catch (e: Exception) {
                 // A cancelled lane fails on its closed socket; it has already said why.
-                if (!lane.cancelled) lane.outputText("Transfer error: ${e.message}")
+                if (!lane.cancelled) lane.outputText(str(R.string.pair_transfer_error, e.message.orEmpty()))
             } finally {
                 lane.close()
                 TransferLanes.finish(lane)

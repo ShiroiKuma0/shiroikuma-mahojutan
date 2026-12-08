@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork: upstream has no Japanese; the fork translates its strings (白い熊, 2026-11-24). -->
+<resources>
+    <string name="app_name">白い熊 魔法絨毯</string>
+    <string name="send">送信</string>
+    <string name="receive">受信</string>
+    <string name="android">Android</string>
+    <string name="ios">iOS</string>
+    <string name="linux">Linux</string>
+    <string name="mac">macOS</string>
+    <string name="windows">Windows</string>
+    <string name="step1">この端末の動作を選んでください</string>
+    <string name="hotspot">ホットスポット</string>
+    <string name="sharedNetwork">共有ネットワーク</string>
+    <string name="connectionInstruction">接続方法を選んでください</string>
+    <string name="passwordPrompt">受信側の端末に表示されたパスワードを入力してください</string>
+    <string name="scanQrCode">QR コードを読み取る</string>
+    <string name="ok">OK</string>
+    <string name="cancelSmall">キャンセル</string>
+    <string name="welcome">白い熊 魔法絨毯 へようこそ！</string>
+    <string name="selectFiles">送るファイル</string>
+    <string name="cancel">転送をキャンセル</string>
+    <string name="selectFolder">ディレクトリを選ぶ</string>
+    <string name="receiveIn">「%1$s」に受け取る</string>
+    <string name="step2">相手の端末の OS を選んでください</string>
+    <string name="qrCodeDescription">白い熊 魔法絨毯 のロゴ / QR コード</string>
+    <string name="programTitle">白い熊 魔法絨毯</string>
+    <string name="about">このアプリについて</string>
+    <string name="versionNumber">Version 10</string>
+    <string name="directoryToSend">送るディレクトリ</string>
+    <string name="bluetooth">Bluetooth を使う</string>
+    <string name="bluetoothHintOn">パスワードは Bluetooth で渡されます。読み取りも入力も要りません。</string>
+    <string name="bluetoothHintOff">Bluetooth なし：転送を始めると受信側の端末に QR コードとパスワードが表示され、送信側の端末でそれを読み取るか入力します。</string>
+    <string name="bluetoothHintSending">Bluetooth なし：転送を始めたら、受信側の端末に表示された QR コードを読み取るか、その下のパスワードを入力してください。</string>
+    <string name="bluetoothHintReceiving">Bluetooth なし：転送を始めると、ここに QR コードとパスワードが表示され、送信側の端末でそれを読み取るか入力します。</string>
+    <string name="bluetoothHintHotspot">Bluetooth なし：転送を始めると片方の端末に QR コードとパスワードが表示され、もう片方でそれを読み取るか入力します。</string>
+    <string name="reachable">常に受信できるようにする</string>
+    <string name="reachableHintOn">オン — このアプリを開いていなくても、ペアリングした端末からこの端末へ送れます。通知が出たままになり、Wi-Fi は受信を待ち続けるので、電池を使います。</string>
+    <string name="reachableHintOff">オフ — ペアリングした端末からこの端末へ送れるのは、このアプリを開いている間だけです。</string>
+    <string name="uiSettingsTitle">白い熊 魔法絨毯 UI</string>
+    <string name="uiSettingsLink">白い熊 魔法絨毯 UI</string>
+    <string name="sendShared">共有された %1$d 件を送る</string>
+    <string name="devicesLink">端末 ＋</string>
+</resources>

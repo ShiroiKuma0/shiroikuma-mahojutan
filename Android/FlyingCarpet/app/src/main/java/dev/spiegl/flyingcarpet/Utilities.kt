@@ -15,6 +15,11 @@ import android.provider.DocumentsContract
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import android.content.res.Configuration
+import android.os.LocaleList
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.documentfile.provider.DocumentFile
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
@@ -23,6 +28,48 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.set
+
+/**
+ * Strings for code that holds no Context of its own — the transfer engine, the progress lines,
+ * the log. They follow the app's own language (the UI page's "App language", applied with
+ * AppCompatDelegate.setApplicationLocales), which below Android 13 only activities get on their
+ * own: the Application context keeps the system's language there, so it is wrapped here in a
+ * configuration carrying the chosen one. With "System default" chosen the list is empty and the
+ * Application context is used as it is.
+ */
+object Str {
+    @Volatile private var app: Context? = null
+    @Volatile private var cache: Pair<String, Context>? = null
+
+    /** Optional: the context is otherwise taken from the running application. */
+    fun init(context: Context) {
+        if (app == null) app = context.applicationContext
+    }
+
+    private fun base(): Context = app ?: (
+        Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Context
+    ).also { app = it }
+
+    fun context(): Context {
+        val base = base()
+        // Below Android 13 the AppCompat list is empty until an activity has loaded it (a
+        // service running with the app closed), so the stored choice is the fallback.
+        val tags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+            .ifEmpty { AppLanguage.tag(base) }
+        if (tags.isEmpty()) return base
+        cache?.let { if (it.first == tags) return it.second }
+        val conf = Configuration(base.resources.configuration)
+        conf.setLocales(LocaleList.forLanguageTags(tags))
+        return base.createConfigurationContext(conf).also { cache = tags to it }
+    }
+}
+
+/** A string resource in the app's language, for code without a Context. See [Str]. */
+fun str(@StringRes id: Int, vararg args: Any?): String = Str.context().getString(id, *args)
+
+/** A plural resource in the app's language, for code without a Context. See [Str]. */
+fun plural(@PluralsRes id: Int, count: Int, vararg args: Any?): String =
+    Str.context().resources.getQuantityString(id, count, *args)
 
 fun getQrCodeBitmap(ssid: String, password: String): Bitmap {
     return getQrCodeBitmapFromContent("$ssid;$password")
@@ -90,7 +137,7 @@ fun longToBigEndianBytes(n: Long): ByteArray {
 fun makeSizeReadable(size: Long): String {
     val n = size.toDouble()
     return when {
-        n < 1_000 -> "$n bytes"
+        n < 1_000 -> str(R.string.main_size_bytes, n.toString())
         n < 1_000_000 -> "%.2fKB".format(n / 1_000)
         n < 1_000_000_000 -> "%.2fMB".format(n / 1_000_000)
         else -> "%.2fGB".format(n / 1_000_000_000)
@@ -105,9 +152,9 @@ fun formatEta(seconds: Double): String {
     }
     val total = Math.round(seconds)
     return when {
-        total >= 3600 -> "${total / 3600}h %02dm".format((total % 3600) / 60)
-        total >= 60 -> "${total / 60}m %02ds".format(total % 60)
-        else -> "${total}s"
+        total >= 3600 -> str(R.string.main_eta_hours, total / 3600, (total % 3600) / 60)
+        total >= 60 -> str(R.string.main_eta_minutes, total / 60, total % 60)
+        else -> str(R.string.main_eta_seconds, total)
     }
 }
 
@@ -143,7 +190,7 @@ class Totals(val numFiles: Int, val totalBytes: Long?) {
     fun snapshot(currentDone: Long, currentSize: Long): Pair<Int, String> {
         moved = bytesDone + currentDone
         recentRate = speedWindow.sample(moved)
-        val files = "File ${maxOf(fileIndex, 1)} of $numFiles"
+        val files = str(R.string.main_progress_file_of, maxOf(fileIndex, 1), numFiles)
         val total = totalBytes
         return if (total != null && total > 0) {
             val done = minOf(bytesDone + currentDone, total)
@@ -160,7 +207,7 @@ class Totals(val numFiles: Int, val totalBytes: Long?) {
             val pct = Math.round((completed + within) / maxOf(numFiles, 1) * 100).toInt()
             Pair(
                 minOf(pct, 100),
-                "$files  ·  ${makeSizeReadable(bytesDone + currentDone)} received",
+                "$files  ·  " + str(R.string.main_progress_received, makeSizeReadable(bytesDone + currentDone)),
             )
         }
     }
@@ -203,9 +250,17 @@ fun progressDetailsParts(
     val eta = if (rate > 0) formatEta((total - done) / rate) else "--"
     return Pair(
         "${makeSizeReadable(done)} / ${makeSizeReadable(total)}  ·  ${makeSizeReadable(rate.toLong())}/s",
-        "${formatEta(elapsedSecs)} elapsed  ·  $eta left",
+        str(R.string.main_progress_clock, formatEta(elapsedSecs), eta),
     )
 }
+
+/**
+ * True when a whole-transfer line describes a transfer of a single file, whose second row and bar
+ * would only repeat the first. Matched with the separator that follows the counter, so that
+ * "File 1 of 1" does not also match "File 1 of 12".
+ */
+fun isSingleFileTotal(details: String): Boolean =
+    details.startsWith(str(R.string.main_progress_file_of, 1, 1) + "  ·")
 
 fun progressDetails(done: Long, total: Long, elapsedSecs: Double): String {
     val (data, clock) = progressDetailsParts(done, total, elapsedSecs)
@@ -216,13 +271,9 @@ fun formatTime(seconds: Double): String {
     return if (seconds > 60) {
         val minutes = seconds.toInt() / 60
         val remainder = seconds % 60
-        if (minutes > 1) {
-            "%d minutes %.2f seconds".format(minutes, remainder)
-        } else {
-            "%d minute %.2f seconds".format(minutes, remainder)
-        }
+        plural(R.plurals.main_time_minutes_seconds, minutes, minutes, remainder)
     } else {
-        "%.2f seconds".format(seconds)
+        str(R.string.main_time_seconds, seconds)
     }
 }
 
@@ -253,7 +304,7 @@ fun suggestRename(name: String): String {
 fun sanitizeRelativeFilename(filename: String): String {
     val components = filename.split('/').filter { it.isNotEmpty() && it != "." }
     if (components.isEmpty() || components.contains("..")) {
-        throw Exception("Received invalid filename: $filename")
+        throw Exception(str(R.string.main_err_invalid_filename, filename))
     }
     return components.joinToString("/")
 }
@@ -265,7 +316,7 @@ fun TransferLane.makeParentDirectories(filename: String): DocumentFile? {
         var currentDir = DocumentFile.fromTreeUri(app, receiveDir)
         for (dir in childDirs) {
             if (currentDir == null) {
-                throw Exception("Could not make parent directories, couldn't get currentDir.")
+                throw Exception(str(R.string.main_err_parent_dirs))
             }
             currentDir = currentDir.findFile(dir) ?: currentDir.createDirectory(dir)
         }
@@ -277,13 +328,13 @@ fun TransferLane.makeParentDirectories(filename: String): DocumentFile? {
         if (existing != null && !existing.isDirectory) {
             // The old walk descended into whatever findFile() returned, so a file sharing a
             // folder's name became the destination directory and failed later, obscurely.
-            throw Exception("Cannot create directory \"$dir\": a file by that name already exists.")
+            throw Exception(str(R.string.main_err_dir_is_file, dir))
         }
         dirId = existing?.documentId ?: run {
             val parent = cache.documentFile(dirId)
-                ?: throw Exception("Could not make parent directories, couldn't get currentDir.")
+                ?: throw Exception(str(R.string.main_err_parent_dirs))
             val created = parent.createDirectory(dir)
-                ?: throw Exception("Could not create directory \"$dir\".")
+                ?: throw Exception(str(R.string.main_err_create_dir, dir))
             val id = created.treeDocumentId()
             cache.note(dirId, SafDirectoryCache.Entry(id, created.name ?: dir, 0, true))
             id
@@ -293,7 +344,7 @@ fun TransferLane.makeParentDirectories(filename: String): DocumentFile? {
     // filename has no parent directories", and would silently write the file to the top of
     // the receive directory instead of the folder it belongs in.
     return cache.documentFile(dirId)
-        ?: throw Exception("Could not open the destination directory for \"$filename\".")
+        ?: throw Exception(str(R.string.main_err_open_dest_dir, filename))
 }
 
 // returns an array of tuples where the first item is the file and the second item is the path
@@ -503,7 +554,7 @@ private fun getFilesInRawDir(
 
 fun TransferLane.hashFile(uri: Uri): ByteArray {
     val stream = app.contentResolver.openInputStream(uri)
-        ?: throw Exception("Could not open file to hash")
+        ?: throw Exception(str(R.string.main_err_open_hash))
     val buffer = ByteArray(1_000_000)
     val hasher = MessageDigest.getInstance("SHA-256")
     while (true) {

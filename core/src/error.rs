@@ -19,13 +19,13 @@ pub enum DiscoveryError {
 impl std::fmt::Display for DiscoveryError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DiscoveryError::NoNetworkInterface => write!(f, "No usable network interface found"),
+            DiscoveryError::NoNetworkInterface => write!(f, "{}", crate::i18n::tr("No usable network interface found", "使えるネットワークインターフェースが見つかりません")),
             DiscoveryError::MulticastBindFailed(msg) => {
-                write!(f, "Failed to bind multicast socket: {}", msg)
+                write!(f, "{}", trf!("Failed to bind multicast socket: {}", "マルチキャストのソケットを開けません: {}", msg))
             }
-            DiscoveryError::HmacVerificationFailed => write!(f, "HMAC verification failed"),
-            DiscoveryError::TimestampExpired => write!(f, "Timestamp expired"),
-            DiscoveryError::TimeoutWaitingForPeer => write!(f, "Timeout waiting for peer"),
+            DiscoveryError::HmacVerificationFailed => write!(f, "{}", crate::i18n::tr("HMAC verification failed", "HMAC の検証に失敗しました")),
+            DiscoveryError::TimestampExpired => write!(f, "{}", crate::i18n::tr("Timestamp expired", "タイムスタンプの期限が切れています")),
+            DiscoveryError::TimeoutWaitingForPeer => write!(f, "{}", crate::i18n::tr("Timeout waiting for peer", "相手の端末を待つうちに時間切れになりました")),
         }
     }
 }
@@ -33,7 +33,7 @@ impl std::fmt::Display for DiscoveryError {
 impl From<DiscoveryError> for FCError {
     fn from(value: DiscoveryError) -> Self {
         FCError {
-            message: format!("Discovery error: {}", value),
+            message: trf!("Discovery error: {}", "相手の探索でエラー: {}", value),
         }
     }
 }

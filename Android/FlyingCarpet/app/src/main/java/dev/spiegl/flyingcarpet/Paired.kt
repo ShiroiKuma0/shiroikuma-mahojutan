@@ -1,6 +1,7 @@
 package dev.spiegl.flyingcarpet
 
 import android.util.Log
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -101,14 +102,14 @@ data class PairedOffer(
  * Why an offer was refused. The sender is told which, so it can say something useful rather
  * than just "refused" — its user is the only one looking at a screen.
  */
-enum class Refusal(val code: Long, val message: String) {
-    BUSY(2, "The other device is busy with another transfer."),
-    NOT_ALLOWED(
-        3,
-        "The other device is not set to accept transfers from this one without asking."
-    ),
-    TOO_LARGE(4, "The other device does not accept a transfer this large without asking."),
-    NO_DESTINATION(5, "The other device has not been given a directory to receive into yet.");
+enum class Refusal(val code: Long, @StringRes private val messageRes: Int) {
+    BUSY(2, R.string.pair_refusal_busy),
+    NOT_ALLOWED(3, R.string.pair_refusal_not_allowed),
+    TOO_LARGE(4, R.string.pair_refusal_too_large),
+    NO_DESTINATION(5, R.string.pair_refusal_no_destination);
+
+    /** The sentence, in the app's language. */
+    val message: String get() = str(messageRes)
 
     companion object {
         fun fromCode(code: Long): Refusal? = entries.find { it.code == code }
@@ -195,37 +196,28 @@ class PairedSession(
 suspend fun TransferLane.exchangePairedHello(session: PairedSession, role: NoiseRole) {
     withContext(Dispatchers.IO) {
         if (role == NoiseRole.INITIATOR) {
-            val key = session.key ?: throw Exception("No pairing key for that device; pair it again.")
+            val key = session.key ?: throw Exception(str(R.string.pair_no_key))
             outputStream.write(longToBigEndianBytes(HELLO_VERSION))
             writeBytes(outputStream, base32Decode(session.localId) ?: ByteArray(16))
             writeBytes(outputStream, keyId(key))
             outputStream.write(longToBigEndianBytes(PeerOs.ANDROID.value.toLong()))
             outputStream.flush()
-            val who = session.peerName.ifEmpty { "The other device" }
+            val who = session.peerName.ifEmpty { str(R.string.pair_the_other_device) }
             when (val answer = ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long) {
                 HELLO_PROCEED -> {}
-                HELLO_UNKNOWN -> throw Exception(
-                    "$who is not paired with this device. Pair the two — show the code on " +
-                        "either one and scan or type it on the other."
-                )
-                HELLO_KEY_MISMATCH -> throw Exception(
-                    "$who knows this device under a different pairing key — one of the two " +
-                        "was paired again since. Pair them once more, from either side."
-                )
-                else -> throw Exception("$who answered the hello with $answer")
+                HELLO_UNKNOWN -> throw Exception(str(R.string.pair_hello_unknown, who))
+                HELLO_KEY_MISMATCH -> throw Exception(str(R.string.pair_hello_key_mismatch, who))
+                else -> throw Exception(str(R.string.pair_hello_odd_answer, who, answer))
             }
         } else {
             val version = ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long
             if (version != HELLO_VERSION) {
-                throw Exception(
-                    "The other device sent a hello of version $version, which this version " +
-                        "does not understand. Update both devices."
-                )
+                throw Exception(str(R.string.pair_hello_version, version))
             }
             val id = readBytes(inputStream)
-            if (id.size != 16) throw Exception("The other device sent a malformed identity")
+            if (id.size != 16) throw Exception(str(R.string.pair_bad_identity))
             val wanted = readBytes(inputStream)
-            if (wanted.size != 4) throw Exception("The other device sent a malformed key id")
+            if (wanted.size != 4) throw Exception(str(R.string.pair_bad_key_id))
             val os = PeerOs.fromByte(ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long.toInt())
                 ?: PeerOs.ANDROID
             // A hotspot host armed for one peer holds that one key and accepts whoever
@@ -244,10 +236,9 @@ suspend fun TransferLane.exchangePairedHello(session: PairedSession, role: Noise
                 outputStream.flush()
                 throw Exception(
                     if (known) {
-                        "A paired device called under a different key than the one stored " +
-                            "for it; it needs pairing again."
+                        str(R.string.pair_caller_key_mismatch)
                     } else {
-                        "A device that is not paired with this one tried to connect."
+                        str(R.string.pair_caller_unknown)
                     }
                 )
             }
@@ -270,7 +261,7 @@ private fun writeBytes(out: OutputStream, data: ByteArray) {
 private fun readBytes(input: InputStream): ByteArray {
     val length = ByteBuffer.wrap(readNBytesOrThrow(input, 8)).long
     if (length < 0 || length > MAX_OFFER_FIELD_BYTES) {
-        throw Exception("Offer field length $length is out of range")
+        throw Exception(str(R.string.pair_offer_field_length, length))
     }
     return readNBytesOrThrow(input, length.toInt())
 }
@@ -280,7 +271,7 @@ private fun readNBytesOrThrow(input: InputStream, n: Int): ByteArray {
     var read = 0
     while (read < n) {
         val got = input.read(buffer, read, n - read)
-        if (got < 0) throw Exception("The other device closed the connection.")
+        if (got < 0) throw Exception(str(R.string.pair_closed))
         read += got
     }
     return buffer
@@ -301,13 +292,12 @@ fun TransferLane.readPairedOffer(): PairedOffer {
     val version = ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long
     if (version != OFFER_VERSION) {
         throw Exception(
-            "The other device sent an offer of version $version, which this version does " +
-                "not understand. Update both devices."
+            str(R.string.pair_offer_version, version)
         )
     }
     val request = ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long
     val idBytes = readBytes(inputStream)
-    if (idBytes.size != 16) throw Exception("The other device sent a malformed identity")
+    if (idBytes.size != 16) throw Exception(str(R.string.pair_bad_identity))
     val name = String(readBytes(inputStream), Charsets.UTF_8)
     val fileCount = ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long
     val totalBytes = ByteBuffer.wrap(readNBytesOrThrow(inputStream, 8)).long
@@ -338,7 +328,7 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
             if (verdict != 1L) {
                 throw Exception(
                     Refusal.fromCode(verdict)?.message
-                        ?: "The other device refused the transfer."
+                        ?: str(R.string.pair_refused)
                 )
             }
             if (isControlRequest(session.request)) {
@@ -347,10 +337,10 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
             if (session.request == REQUEST_RAISE_HOTSPOT) {
                 // Done: it has agreed to raise one. Everything after this happens on the
                 // hotspot, not on this connection.
-                outputText("The other device is raising its hotspot.")
+                outputText(str(R.string.pair_raising_hotspot))
                 throw HotspotRequested(null)
             }
-            outputText("The other device accepted. Sending...")
+            outputText(str(R.string.pair_accepted_sending))
         } else {
             val offer = readPairedOffer()
             session.offer = offer
@@ -359,7 +349,7 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
             // to: record it now, with the name the offer carries.
             session.caller?.let { caller ->
                 if (offer.deviceId != caller.deviceId) {
-                    throw Exception("The other device's offer names a different device than its hello.")
+                    throw Exception(str(R.string.pair_offer_other_device))
                 }
                 session.onClaimed(caller, offer.name)
             }
@@ -368,7 +358,7 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
                 // and must not take one for a transfer of no files.
                 outputStream.write(longToBigEndianBytes(Refusal.NOT_ALLOWED.code))
                 outputStream.flush()
-                throw Exception("The other device asked for something this one does not do.")
+                throw Exception(str(R.string.pair_unknown_request))
             }
             if (offer.request == REQUEST_RAISE_HOTSPOT) {
                 // Asked, not told: the same accept/refuse the file case uses, so a device
@@ -379,16 +369,17 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
                         outputStream.write(longToBigEndianBytes(verdict.reason.code))
                         outputStream.flush()
                         throw Exception(
-                            "Refused a hotspot request from ${offer.name}: " +
-                                verdict.reason.message
+                            str(R.string.pair_refused_hotspot_from, offer.name, verdict.reason.message)
                         )
                     }
                 }
                 outputStream.flush()
                 outputText("=========================")
                 outputText(
-                    "${offer.name.ifEmpty { "A paired device" }} wants to send over a hotspot. " +
-                        "Raising one — nothing to do here."
+                    str(
+                        R.string.pair_wants_hotspot,
+                        offer.name.ifEmpty { str(R.string.pair_a_paired_device) }
+                    )
                 )
                 throw HotspotRequested(offer)
             }
@@ -404,15 +395,14 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
                 is Verdict.Refuse -> {
                     outputStream.write(longToBigEndianBytes(verdict.reason.code))
                     outputStream.flush()
-                    throw Exception("Refused a transfer from ${offer.name}: ${verdict.reason.message}")
+                    throw Exception(str(R.string.pair_refused_transfer_from, offer.name, verdict.reason.message))
                 }
             }
             outputStream.flush()
-            val who = offer.name.ifEmpty { "A paired device" }
+            val who = offer.name.ifEmpty { str(R.string.pair_a_paired_device) }
             outputText("=========================")
             outputText(
-                "$who is sending ${offer.fileCount} file" +
-                    (if (offer.fileCount == 1L) "" else "s") + "."
+                plural(R.plurals.pair_is_sending_files, offer.fileCount.toInt(), who, offer.fileCount)
             )
         }
     }
@@ -429,14 +419,14 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
 suspend fun TransferLane.connectToPairedPeer(address: String): Boolean =
     withContext(Dispatchers.IO) {
         try {
-            outputText("Connecting to $address...")
+            outputText(str(R.string.pair_connecting_to, address))
             val socket = Socket()
             socket.connect(InetSocketAddress(InetAddress.getByName(address), PRESENCE_PORT),
                 CONNECT_TIMEOUT_MS)
             client = socket
             true
         } catch (e: Exception) {
-            outputText("Could not reach $address: ${e.message}")
+            outputText(str(R.string.pair_could_not_reach, address, e.message.orEmpty()))
             false
         }
     }

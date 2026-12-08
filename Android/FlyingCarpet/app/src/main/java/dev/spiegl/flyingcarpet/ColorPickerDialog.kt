@@ -122,12 +122,12 @@ fun showColorPicker(context: Context, initial: Int, onResult: (Int?) -> Unit) {
 
     ForkDialog.custom(
         context,
-        "Pick a colour",
+        context.getString(R.string.ui_d_pick_colour),
         root,
         listOf(
-            "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-            "Default" to { d: android.app.Dialog -> d.dismiss(); onResult(null) },
-            "OK" to { d: android.app.Dialog -> d.dismiss(); onResult(current) },
+            context.getString(R.string.ui_s_cancel) to { d: android.app.Dialog -> d.dismiss() },
+            context.getString(R.string.ui_s_default) to { d: android.app.Dialog -> d.dismiss(); onResult(null) },
+            context.getString(R.string.ui_d_ok) to { d: android.app.Dialog -> d.dismiss(); onResult(current) },
         ),
     )
 }

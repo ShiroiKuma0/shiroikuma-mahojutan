@@ -29,7 +29,7 @@ pub async fn send_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
     let metadata = metadata(file)?;
     let size = metadata.len();
     let mut bytes_left = size;
-    ui.output(&format!("File size: {}", utils::make_size_readable(size)));
+    ui.output(&trf!("File size: {}", "ファイルサイズ: {}", utils::make_size_readable(size)));
 
     // send file details
     send_file_details(relative_name, size, stream).await?;
@@ -54,18 +54,18 @@ pub async fn send_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
         {
             Some(name) => {
                 if name != relative_name {
-                    ui.output(&format!("Sending it as \"{}\".", name));
+                    ui.output(&trf!("Sending it as \"{}\".", "「{}」として送信します。", name));
                 }
             }
             None => {
-                ui.output("Skipping this file: the other device already has it.");
+                ui.output(crate::i18n::tr("Skipping this file: the other device already has it.", "このファイルは飛ばします。相手の端末にすでにあります。"));
                 return Ok(());
             }
         }
     } else {
         let need_transfer = check_for_file(&file, stream).await?;
         if !need_transfer {
-            ui.output("Recipient already has this file, skipping.");
+            ui.output(crate::i18n::tr("Recipient already has this file, skipping.", "受信側にこのファイルがすでにあるため、飛ばします。"));
             return Ok(());
         }
     }
@@ -93,7 +93,7 @@ pub async fn send_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
         match handle.read(&mut buffer) {
             Ok(bytes_read) if bytes_read == 0 => {
                 // EOF, shouldn't hit this due to while loop condition
-                ui.output("Hit EOF");
+                ui.output(crate::i18n::tr("Hit EOF", "ファイルの終わりに達しました"));
                 break;
             }
             Ok(bytes_read) => {
@@ -137,13 +137,13 @@ pub async fn send_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
     // new filename (白い熊, 2026-08-11). Counting that as transfer time made the elapsed line climb
     // while nothing moved, and left size/elapsed disagreeing with the quoted speed.
     let elapsed = (finish - transfer_start).as_secs_f64();
-    ui.output(&format!("Sending took {}", utils::format_time(elapsed)));
+    ui.output(&trf!("Sending took {}", "送信にかかった時間: {}", utils::format_time(elapsed)));
 
     let megabits = 8.0 * (size as f64 / 1_000_000.0);
     let mbps = megabits / (finish - transfer_start).as_secs_f64();
     // MB/s first; see the matching line in receiving.rs.
     let mbytes_per_sec = (size as f64 / 1_000_000.0) / (finish - transfer_start).as_secs_f64();
-    ui.output(&format!("Speed: {:.2}MB/s ({:.2}mbps)", mbytes_per_sec, mbps));
+    ui.output(&trf!("Speed: {:.2}MB/s ({:.2}mbps)", "速度: {:.2}MB/s ({:.2}mbps)", mbytes_per_sec, mbps));
 
     // listen for receiving end to tell us they have everything
     stream.read_u64().await?;
@@ -216,17 +216,25 @@ async fn resolve_conflict<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
         false
     };
 
-    ui.output(&format!(
-        "The other device already has \"{}\"{}.",
-        relative_name,
-        if identical { " (identical)" } else { " (a different file)" }
-    ));
+    ui.output(&if identical {
+        trf!(
+            "The other device already has \"{}\" (identical).",
+            "相手の端末には「{}」がすでにあります（同じ内容）。",
+            relative_name
+        )
+    } else {
+        trf!(
+            "The other device already has \"{}\" (a different file).",
+            "相手の端末には「{}」がすでにあります（別の内容）。",
+            relative_name
+        )
+    });
 
     let choice = match *conflict_rule {
         // Already answered for the whole transfer: don't ask again, just say what is being done.
         Some(rule) => {
             let choice = rule.apply(relative_name);
-            ui.output(&format!("Applying \"{}\" to this one too.", rule.label()));
+            ui.output(&trf!("Applying \"{}\" to this one too.", "このファイルにも「{}」を適用します。", rule.shown_label()));
             choice
         }
         None => {
@@ -244,9 +252,10 @@ async fn resolve_conflict<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
             if answer.apply_to_all {
                 let rule = crate::ConflictRule::of(&answer.choice);
                 *conflict_rule = Some(rule);
-                ui.output(&format!(
+                ui.output(&trf!(
                     "Applying \"{}\" to every remaining file the other device already has.",
-                    rule.label()
+                    "相手の端末にすでにある残りのファイルすべてに「{}」を適用します。",
+                    rule.shown_label()
                 ));
                 // Through the rule even for this first file: a rename that is to be repeated takes
                 // its name from suggest_rename, not from a box the dialog never showed.

@@ -39,24 +39,25 @@ pub async fn connect_to_peer<T: UI>(
 ) -> Result<PeerResource, FCError> {
     if is_hosting(&peer, &mode) {
         // start hotspot
-        ui.output(&format!("Starting hotspot {}", ssid));
+        ui.output(&trf!("Starting hotspot {}", "ホットスポット {} を立ち上げています", ssid));
         start_hotspot(&ssid, &password, &interface.0).await?;
         Ok(PeerResource::LinuxHotspot)
     } else {
         // join hotspot and find gateway
-        ui.output(&format!(
+        ui.output(&trf!(
             "Joining hotspot {} — this drops your WiFi connection until the transfer is done",
+            "ホットスポット {} に接続しています。転送が終わるまで、いまの Wi-Fi 接続は切れます",
             ssid
         ));
         join_hotspot(&ssid, &password, &interface.0, ui).await?;
-        ui.output("Joined. Waiting for the network to hand out an address...");
+        ui.output(crate::i18n::tr("Joined. Waiting for the network to hand out an address...", "接続しました。アドレスが割り当てられるのを待っています…"));
         loop {
             // println!("looking for gateway");
             task::yield_now().await;
             match find_gateway(&interface.0) {
                 Ok(gateway) => {
                     if gateway != "" {
-                        ui.output(&format!("Got an address, peer is at {}", gateway));
+                        ui.output(&trf!("Got an address, peer is at {}", "アドレスを取得しました。相手の端末は {} です", gateway));
                         return Ok(PeerResource::WifiClient(gateway));
                     }
                 }
@@ -116,7 +117,7 @@ async fn start_hotspot(ssid: &str, password: &str, interface: &str) -> Result<St
         let res = run_command_async(nmcli, Some(command)).await?;
         if !res.status.success() {
             let stderr = String::from_utf8_lossy(&res.stderr);
-            fc_error(&format!("Could not start hotspot: {}", stderr))?;
+            fc_error(&trf!("Could not start hotspot: {}", "ホットスポットを立ち上げられませんでした: {}", stderr))?;
         }
         // println!("output: {}", String::from_utf8_lossy(&res.stdout));
     }
@@ -170,7 +171,7 @@ async fn start_hotspot(ssid: &str, password: &str, interface: &str) -> Result<St
         }
         last_error = String::from_utf8_lossy(&res.stderr).to_string();
     }
-    fc_error(&format!("Could not start hotspot: {}", last_error))?;
+    fc_error(&trf!("Could not start hotspot: {}", "ホットスポットを立ち上げられませんでした: {}", last_error))?;
     unreachable!("fc_error always returns Err")
 }
 
@@ -185,8 +186,9 @@ pub fn cleanup_stale_connections() -> Result<Vec<String>, FCError> {
     )?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        fc_error(&format!(
+        fc_error(&trf!(
             "Could not list NetworkManager connections: {}",
+            "NetworkManager の接続を一覧できませんでした: {}",
             stderr
         ))?;
     }
@@ -225,7 +227,7 @@ pub fn stop_hotspot(
             let command_output = run_command("nmcli", options)?;
             if !command_output.status.success() {
                 let stderr = String::from_utf8_lossy(&command_output.stderr);
-                fc_error(&format!("Error stopping hotspot: {}", stderr))?;
+                fc_error(&trf!("Error stopping hotspot: {}", "ホットスポットを止められませんでした: {}", stderr))?;
             }
             let output = String::from_utf8_lossy(&command_output.stdout);
             Ok(format!("Stop hotspot output: {}", output))
@@ -273,7 +275,7 @@ async fn join_hotspot<T: UI>(
         let res = run_command_async(nmcli, Some(command)).await?;
         if !res.status.success() {
             let stderr = String::from_utf8_lossy(&res.stderr);
-            fc_error(&format!("Error joining hotspot: {}", stderr))?;
+            fc_error(&trf!("Error joining hotspot: {}", "ホットスポットに接続できませんでした: {}", stderr))?;
         }
         // println!(
         //     "join hotspot output: {}",
@@ -285,7 +287,7 @@ async fn join_hotspot<T: UI>(
         if !res.status.success() {
             let stderr = String::from_utf8_lossy(&res.stderr);
             // Err(format!("Error joining hotspot: {}", stderr))?;
-            let err_msg = format!("Error joining hotspot: {}. Retrying.", stderr);
+            let err_msg = trf!("Error joining hotspot: {}. Retrying.", "ホットスポットに接続できませんでした: {}。再試行します。", stderr);
             ui.output(&err_msg);
             println!("{}", err_msg);
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
@@ -419,7 +421,7 @@ pub fn get_local_ip(interface: &WiFiInterface) -> Result<std::net::Ipv4Addr, FCE
     let cidr = get_ip_cidr(interface)?;
     let ip_str = cidr.split('/').next().unwrap_or("");
     ip_str.parse().map_err(|e| FCError {
-        message: format!("Failed to parse IP address '{}': {}", ip_str, e),
+        message: trf!("Failed to parse IP address '{}': {}", "IP アドレス「{}」を読み取れません: {}", ip_str, e),
     })
 }
 
@@ -428,7 +430,7 @@ pub fn get_prefix_length(interface: &WiFiInterface) -> Result<u8, FCError> {
     let cidr = get_ip_cidr(interface)?;
     let prefix_str = cidr.split('/').nth(1).unwrap_or("24");
     prefix_str.parse().map_err(|e| FCError {
-        message: format!("Failed to parse prefix length '{}': {}", prefix_str, e),
+        message: trf!("Failed to parse prefix length '{}': {}", "プレフィックス長「{}」を読み取れません: {}", prefix_str, e),
     })
 }
 
@@ -443,8 +445,9 @@ fn get_ip_cidr(interface: &WiFiInterface) -> Result<String, FCError> {
     let cidr = stdout.trim();
 
     if cidr.is_empty() {
-        fc_error(&format!(
+        fc_error(&trf!(
             "No IPv4 address found on interface {}",
+            "インターフェース {} に IPv4 アドレスが見つかりません",
             interface.0
         ))?;
     }

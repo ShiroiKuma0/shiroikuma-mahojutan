@@ -36,9 +36,10 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
 
     // receive file details
     let (filename, file_size) = receive_file_details(stream).await?;
-    ui.output(&format!("Filename: {}", filename));
-    ui.output(&format!(
+    ui.output(&trf!("Filename: {}", "ファイル名: {}", filename));
+    ui.output(&trf!(
         "File size: {}",
+        "ファイルサイズ: {}",
         utils::make_size_readable(file_size)
     ));
     let mut bytes_left = file_size;
@@ -54,11 +55,11 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
     if peer_is_fork {
         match resolve_conflict(&full_path, file_size, stream).await? {
             ConflictOutcome::Skip => {
-                ui.output("The sending device chose to skip this file.");
+                ui.output(crate::i18n::tr("The sending device chose to skip this file.", "送信側の端末がこのファイルを飛ばしました。"));
                 return Ok(());
             }
             ConflictOutcome::Overwrite => {
-                ui.output("Replacing the copy we already had.");
+                ui.output(crate::i18n::tr("Replacing the copy we already had.", "すでにあるファイルを置き換えます。"));
                 overwrite = true;
             }
             ConflictOutcome::Receive(new_name) => {
@@ -66,14 +67,14 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
                     let renamed = sanitize_relative_filename(&name)?;
                     full_path = folder.clone();
                     full_path.push(&renamed);
-                    ui.output(&format!("Saving it as \"{}\".", renamed.to_string_lossy()));
+                    ui.output(&trf!("Saving it as \"{}\".", "「{}」として保存します。", renamed.to_string_lossy()));
                 }
             }
         }
     } else {
         let need_transfer = check_for_file(&full_path, file_size, stream).await?;
         if !need_transfer {
-            ui.output("Recipient already has this file, skipping.");
+            ui.output(crate::i18n::tr("Recipient already has this file, skipping.", "受信側にこのファイルがすでにあるため、飛ばします。"));
             return Ok(());
         }
     }
@@ -179,8 +180,9 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
         .file_name()
         .expect("output file didn't have a name")
         .to_string_lossy();
-    ui.output(&format!(
+    ui.output(&trf!(
         "Received file {}. Size: {}.",
+        "ファイル {} を受信しました。サイズ: {}。",
         dest_filename,
         utils::make_size_readable(output_size)
     ));
@@ -190,7 +192,7 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
     // new filename (白い熊, 2026-08-11). Counting that as transfer time made the elapsed line climb
     // while nothing moved, and left size/elapsed disagreeing with the quoted speed.
     let elapsed = (finish - transfer_start).as_secs_f64();
-    ui.output(&format!("Receiving took {}", utils::format_time(elapsed)));
+    ui.output(&trf!("Receiving took {}", "受信にかかった時間: {}", utils::format_time(elapsed)));
 
     let megabits = 8.0 * (file_size as f64 / 1_000_000.0);
     let mbps = megabits / (finish - transfer_start).as_secs_f64();
@@ -198,7 +200,7 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
     // ends of a transfer are actually comparing. Megabits stay in brackets because that is what
     // link rates are quoted in, so the two are only ever a factor of eight apart on the same line.
     let mbytes_per_sec = (file_size as f64 / 1_000_000.0) / (finish - transfer_start).as_secs_f64();
-    ui.output(&format!("Speed: {:.2}MB/s ({:.2}mbps)", mbytes_per_sec, mbps));
+    ui.output(&trf!("Speed: {:.2}MB/s ({:.2}mbps)", "速度: {:.2}MB/s ({:.2}mbps)", mbytes_per_sec, mbps));
 
     // wait for double confirmation
     if last_file {
@@ -207,7 +209,7 @@ pub async fn receive_file<S: AsyncRead + AsyncWrite + Unpin, T: UI>(
                 res?;
             }
             Err(_e) => {
-                ui.output("Didn't receive confirmation");
+                ui.output(crate::i18n::tr("Didn't receive confirmation", "完了の確認が届きませんでした"));
             }
         };
     } else {
@@ -235,7 +237,7 @@ async fn receive_chunk<S: AsyncRead + Unpin>(stream: &mut S) -> Result<Vec<u8>, 
     let chunk_size = match timeout(CHUNK_IDLE_TIMEOUT, stream.read_u64()).await {
         Ok(size) => size?,
         Err(_) => {
-            fc_error("The other device stopped sending. It was probably cancelled there.")?;
+            fc_error(crate::i18n::tr("The other device stopped sending. It was probably cancelled there.", "相手の端末が送信をやめました。おそらく向こうでキャンセルされました。"))?;
             unreachable!("fc_error always returns Err")
         }
     };
@@ -243,8 +245,9 @@ async fn receive_chunk<S: AsyncRead + Unpin>(stream: &mut S) -> Result<Vec<u8>, 
         return Ok(vec![]);
     }
     if chunk_size > MAX_CHUNK_BYTES {
-        fc_error(&format!(
+        fc_error(&trf!(
             "Chunk size {} from peer is out of range",
+            "相手から届いたチャンクの大きさ {} が範囲外です",
             chunk_size
         ))?;
     }
@@ -258,7 +261,7 @@ async fn receive_chunk<S: AsyncRead + Unpin>(stream: &mut S) -> Result<Vec<u8>, 
             result?;
         }
         Err(_) => {
-            fc_error("The other device stopped sending mid-file. It was probably cancelled there.")?;
+            fc_error(crate::i18n::tr("The other device stopped sending mid-file. It was probably cancelled there.", "相手の端末がファイルの途中で送信をやめました。おそらく向こうでキャンセルされました。"))?;
         }
     }
     Ok(chunk)
@@ -271,12 +274,12 @@ pub(crate) fn sanitize_relative_filename(filename: &str) -> Result<PathBuf, FCEr
             Component::Normal(part) => sanitized.push(part),
             Component::CurDir => (),
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                fc_error(&format!("Received invalid filename path: {}", filename))?
+                fc_error(&trf!("Received invalid filename path: {}", "不正なファイルのパスを受け取りました: {}", filename))?
             }
         }
     }
     if sanitized.as_os_str().is_empty() {
-        fc_error("Received empty filename")?;
+        fc_error(crate::i18n::tr("Received empty filename", "空のファイル名を受け取りました"))?;
     }
     Ok(sanitized)
 }
@@ -288,8 +291,9 @@ async fn receive_file_details<S: AsyncRead + Unpin>(
     // unbounded value is a memory-exhaustion lever, so reject before allocating.
     let filename_size = stream.read_u64().await?;
     if filename_size > MAX_FILENAME_BYTES {
-        fc_error(&format!(
+        fc_error(&trf!(
             "Filename length {} from peer is out of range",
+            "相手から届いたファイル名の長さ {} が範囲外です",
             filename_size
         ))?;
     }
@@ -339,7 +343,7 @@ async fn resolve_conflict<S: AsyncRead + AsyncWrite + Unpin>(
         2 => {
             let name_len = stream.read_u64().await?;
             if name_len > MAX_FILENAME_BYTES {
-                fc_error("Peer sent an unreasonably long replacement filename")?;
+                fc_error(crate::i18n::tr("Peer sent an unreasonably long replacement filename", "相手から届いた新しいファイル名が長すぎます"))?;
             }
             let mut buffer = vec![0; name_len as usize];
             stream.read_exact(&mut buffer).await?;
@@ -347,7 +351,7 @@ async fn resolve_conflict<S: AsyncRead + AsyncWrite + Unpin>(
             Ok(ConflictOutcome::Receive(Some(name)))
         }
         other => {
-            fc_error(&format!("Peer sent an unknown file decision: {}", other))?;
+            fc_error(&trf!("Peer sent an unknown file decision: {}", "相手から不明なファイルの扱いが届きました: {}", other))?;
             unreachable!()
         }
     }

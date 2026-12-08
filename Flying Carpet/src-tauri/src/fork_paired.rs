@@ -16,6 +16,8 @@ use flying_carpet_core::{
     FileConflictAnswer, PairedHotspot, SendFile, Transfer, WiFiInterface, UI,
 };
 use crate::fork_lanes::{self, Incoming, LaneUi};
+// fork: the messages this app shows, in the chosen language (see core/src/i18n.rs)
+use flying_carpet_core::{i18n::tr, trf};
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -236,7 +238,7 @@ fn local_endpoint() -> Result<(WiFiInterface, Ipv4Addr, u8), String> {
     let first = interfaces
         .into_iter()
         .next()
-        .ok_or_else(|| "No connected network interface.".to_string())?;
+        .ok_or_else(|| tr("No connected network interface.", "接続しているネットワークインターフェースがありません。").to_string())?;
     let interface = WiFiInterface(first.name.clone(), first.guid.clone());
     let ip = network::get_local_ip(&interface).map_err(|e| e.to_string())?;
     let prefix = network::get_prefix_length(&interface).map_err(|e| e.to_string())?;
@@ -282,7 +284,7 @@ pub fn paired_add_from_code(
 ) -> Result<String, String> {
     let code = pairing::parse_pair_uri(&text).map_err(|e| e.to_string())?;
     if code.device_id == state.snapshot().device_id_bytes() {
-        return Err("That is this device's own code.".to_string());
+        return Err(tr("That is this device's own code.", "それはこの端末自身のコードです。").to_string());
     }
     state.update(&app, |store| store.add_peer_from_code(&code))?;
     restart_serving(&app);
@@ -380,7 +382,7 @@ pub async fn paired_scan(
 ) -> Result<Vec<PeerView>, String> {
     let store = state.snapshot();
     if !store.is_paired() {
-        return Err("This device is not paired with anything yet.".to_string());
+        return Err(tr("This device is not paired with anything yet.", "この端末はまだどの端末ともペアリングされていません。").to_string());
     }
     let keys = presence_keys(&store);
     let identity = identity_of(&store);
@@ -494,16 +496,16 @@ pub fn paired_send(
     file_list: Vec<SendFile>,
 ) -> Result<(), String> {
     if file_list.is_empty() {
-        return Err("Nothing selected to send.".to_string());
+        return Err(tr("Nothing selected to send.", "送信するものが選ばれていません。").to_string());
     }
     let state: State<PairedState> = app.state();
     let store = state.snapshot();
     let peer = store
         .find_peer(&device_id)
         .cloned()
-        .ok_or_else(|| "That device is not in the paired list.".to_string())?;
+        .ok_or_else(|| tr("That device is not in the paired list.", "その端末はペアリング済みの一覧にありません。").to_string())?;
     if store.key_for(&device_id).is_none() {
-        return Err("No key is stored for that device; pair it again.".to_string());
+        return Err(tr("No key is stored for that device; pair it again.", "その端末の鍵が保存されていません。ペアリングし直してください。").to_string());
     }
     fork_lanes::request_send(&app, device_id, peer.display_name(), file_list)
 }
@@ -527,10 +529,10 @@ pub async fn run_send(
     let peer = store
         .find_peer(device_id)
         .cloned()
-        .ok_or_else(|| "That device is no longer in the paired list.".to_string())?;
+        .ok_or_else(|| tr("That device is no longer in the paired list.", "その端末はもうペアリング済みの一覧にありません。").to_string())?;
     let key = store
         .key_for(device_id)
-        .ok_or_else(|| "No key is stored for that device; pair it again.".to_string())?;
+        .ok_or_else(|| tr("No key is stored for that device; pair it again.", "その端末の鍵が保存されていません。ペアリングし直してください。").to_string())?;
     let identity_id = store.device_id_bytes();
     let identity_name = store.name.clone();
     let peer_name = peer.display_name();
@@ -540,12 +542,13 @@ pub async fn run_send(
         .as_deref()
         .and_then(|ip| ip.parse::<IpAddr>().ok());
     if address.is_none() {
-        ui.output("No remembered address for that device; searching...");
+        ui.output(tr("No remembered address for that device; searching...", "その端末のアドレスを覚えていないので、探しています…"));
         address = find_now(app, &state, device_id).await?;
     }
     let Some(address) = address else {
-        return Err(format!(
+        return Err(trf!(
             "Could not find {} on this network. Open the app on it, or check both devices are on the same network.",
+            "このネットワークで {} が見つかりませんでした。その端末でアプリを開くか、両方の端末が同じネットワークにあるか確かめてください。",
             peer_name
         ));
     };
@@ -575,7 +578,7 @@ pub async fn run_send(
     // looks identical to the device being off. So a failed direct connect is a reason to
     // look again, not to give up: this is the retry that makes the cached-address shortcut
     // safe to rely on.
-    ui.output(&format!("{} Looking for a new address...", first));
+    ui.output(&trf!("{} Looking for a new address...", "{} 新しいアドレスを探しています…", first));
     match find_now(app, &state, device_id).await? {
         Some(new_address) if new_address != address => {
             paired::send_to_peer(
@@ -769,8 +772,9 @@ fn control(app: &AppHandle, offer: &PairedOffer, local_ip: IpAddr) -> Option<Str
                 return refuse("It is not connected over Wi-Fi.");
             }
             let ui = BackgroundUi { app: app.clone() };
-            ui.output(&format!(
+            ui.output(&trf!(
                 "{} asked this device to reconnect its Wi-Fi: the link is narrow ({}). Reconnecting...",
+                "{} がこの端末に Wi-Fi の再接続を求めました。接続の帯域が狭くなっています（{}）。再接続しています…",
                 peer_name,
                 before.describe()
             ));
@@ -783,12 +787,13 @@ fn control(app: &AppHandle, offer: &PairedOffer, local_ip: IpAddr) -> Option<Str
                     Ok(()) => {
                         pretend_narrow().store(false, Ordering::SeqCst);
                         std::thread::sleep(Duration::from_secs(2));
-                        ui.output(&format!(
+                        ui.output(&trf!(
                             "Wi-Fi reconnected ({}).",
+                            "Wi-Fi を再接続しました（{}）。",
                             linkstate::read(local_ip).describe()
                         ));
                     }
-                    Err(e) => ui.output(&format!("Could not reconnect the Wi-Fi: {}", e)),
+                    Err(e) => ui.output(&trf!("Could not reconnect the Wi-Fi: {}", "Wi-Fi を再接続できませんでした: {}", e)),
                 }
             });
             Some("ok=1\n".to_string())
@@ -855,8 +860,9 @@ pub fn restart_serving(app: &AppHandle) {
                 // the phone's own listener on a shared host. Say so instead of being
                 // silently unreachable, which is the failure mode this whole feature is
                 // supposed to remove.
-                ui.output(&format!(
+                ui.output(&trf!(
                     "Cannot receive from paired devices: {}. Port {} may be in use by another program.",
+                    "ペアリング済みの端末から受信できません: {}。ポート {} を別のプログラムが使っているのかもしれません。",
                     e, PRESENCE_PORT
                 ));
             }
@@ -940,7 +946,7 @@ pub fn restart_serving(app: &AppHandle) {
                 })
                 .await
             {
-                ui.output(&format!("Presence is not running: {}", e));
+                ui.output(&trf!("Presence is not running: {}", "在席確認が動いていません: {}", e));
             }
         });
     }

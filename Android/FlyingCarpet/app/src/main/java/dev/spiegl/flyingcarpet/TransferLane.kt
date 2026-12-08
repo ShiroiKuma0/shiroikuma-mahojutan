@@ -103,13 +103,13 @@ suspend fun TransferLane.runProtocol() {
     } else {
         buildPrologue(recordingIn.transcript(), recordingOut.transcript())
     }
-    outputText("Establishing encrypted connection...")
+    outputText(str(R.string.main_establishing))
     withContext(Dispatchers.IO) {
         val transport = noiseHandshake(inputStream, outputStream, role, psk, prologue)
         inputStream = transport.input
         outputStream = transport.output
     }
-    outputText("Encrypted connection established.")
+    outputText(str(R.string.main_established))
     // Fork: paired devices say who they are and what they are sending before any file
     // data, so an unattended receiver can refuse with a reason and can name the sender.
     // After the handshake, so it is encrypted and the peer has already proved it holds
@@ -138,7 +138,7 @@ suspend fun TransferLane.runProtocol() {
         for (i in 0 until fileStreams.size) {
             totals?.fileIndex = i + 1
             outputText("=========================")
-            outputText("Sending file ${i + 1} of ${fileStreams.size}. Filename: ${files[i].name}.")
+            outputText(str(R.string.main_sending_file, i + 1, fileStreams.size, files[i].name))
             val path = if (i < filePaths.size) { filePaths[i] } else { "" }
             sendFile(files[i], fileStreams[i], path, i + 1 < fileStreams.size)
         }
@@ -150,7 +150,7 @@ suspend fun TransferLane.runProtocol() {
         val numFilesBytes = readNBytes(8, inputStream)
         val numFiles = ByteBuffer.wrap(numFilesBytes).long
         if (numFiles < 0 || numFiles > 1_000_000) {
-            throw Exception("File count $numFiles from peer is out of range")
+            throw Exception(str(R.string.main_err_file_count, numFiles))
         }
 
         // no grand total on this side: sizes arrive one file at a time
@@ -159,16 +159,16 @@ suspend fun TransferLane.runProtocol() {
         for (i in 0 until numFiles) {
             totals?.fileIndex = (i + 1).toInt()
             outputText("=========================")
-            outputText("Receiving file ${i + 1} of $numFiles")
+            outputText(str(R.string.main_receiving_file, i + 1, numFiles))
             receiveFile(i == numFiles - 1)
         }
     }
     outputText("=========================")
-    outputText("Transfer complete\n")
+    outputText(str(R.string.main_transfer_complete) + "\n")
 }
 
 private suspend fun TransferLane.confirmVersion() {
-    outputText("Checking both devices speak the same version...")
+    outputText(str(R.string.main_checking_version))
     withContext(Dispatchers.IO) {
         val peerVersion: Long
         if (connectionMode == ConnectionMode.SharedNetwork) {
@@ -197,20 +197,20 @@ private suspend fun TransferLane.confirmVersion() {
                 outputStream.write(one)
             } else {
                 outputStream.write(zero)
-                throw Exception("The other device is running 白い熊 魔法絨毯 version $peerVersion, which is not compatible with this version ($MAJOR_VERSION). Please update both devices to the latest version at https://github.com/ShiroiKuma0/shiroikuma-mahojutan.")
+                throw Exception(str(R.string.main_err_incompatible, peerVersion, MAJOR_VERSION))
             }
         } else if (peerVersion > WIRE_VERSION) {
             // peer's version is higher, so they make the decision
             val isCompatibleBytes = readNBytes(8, inputStream)
             if (ByteBuffer.wrap(isCompatibleBytes).long != 1L) {
-                throw Exception("The other device is running 白い熊 魔法絨毯 version $peerVersion, which is not compatible with this version ($MAJOR_VERSION). Please update both devices to the latest version at https://github.com/ShiroiKuma0/shiroikuma-mahojutan.")
+                throw Exception(str(R.string.main_err_incompatible, peerVersion, MAJOR_VERSION))
             }
         } // otherwise versions match, implicitly compatible
         // A peer that announced a fork wire version understands the file-conflict exchange.
         peerIsFork = peerVersion >= FORK_WIRE_FLOOR
     }
     if (peerIsFork) {
-        outputText("The other device is running this fork; file conflicts will be asked about.")
+        outputText(str(R.string.main_peer_is_fork))
     }
 }
 
@@ -226,7 +226,7 @@ private suspend fun TransferLane.confirmMode() {
             outputStream.write(if (ourMode == 1L) one else zero)
             val peerMode = ByteBuffer.wrap(readNBytes(8, inputStream)).long
             if (peerMode == ourMode) {
-                throw Exception("Both ends of the transfer selected $mode")
+                throw Exception(str(if (mode == Mode.Sending) R.string.main_err_both_send else R.string.main_err_both_receive))
             }
         } else if (isHosting()) {
             // we're hosting, so wait for guest to say what mode they selected, compare to our own, and report back
@@ -234,7 +234,7 @@ private suspend fun TransferLane.confirmMode() {
             val peerMode = ByteBuffer.wrap(peerModeBytes).long
             if (ourMode == peerMode) {
                 outputStream.write(zero)
-                throw Exception("Both ends of the transfer selected $mode")
+                throw Exception(str(if (mode == Mode.Sending) R.string.main_err_both_send else R.string.main_err_both_receive))
             } else {
                 // write success to guest
                 outputStream.write(one)
@@ -252,7 +252,7 @@ private suspend fun TransferLane.confirmMode() {
             val confirmationBytes = readNBytes(8, inputStream)
             val confirmation = ByteBuffer.wrap(confirmationBytes).long
             if (confirmation == 0L) {
-                throw Exception("Both ends of the transfer selected $mode")
+                throw Exception(str(if (mode == Mode.Sending) R.string.main_err_both_send else R.string.main_err_both_receive))
             }
         }
     }
@@ -265,11 +265,11 @@ fun readNBytes(n: Int, inputStream: InputStream): ByteArray {
         try {
             val br = inputStream.read(b, bytesRead, n - bytesRead)
             if (br == -1) {
-                throw Exception("Peer connection closed")
+                throw Exception(str(R.string.main_err_connection_closed))
             }
             bytesRead += br
         } catch (e: SocketException) {
-            throw Exception("Peer connection closed")
+            throw Exception(str(R.string.main_err_connection_closed))
         }
     }
     return b
@@ -310,9 +310,9 @@ fun TransferLane.createPartFile(
     finalName: String,
 ): Pair<DocumentFile, OutputStream> {
     val part = destinationDir.createFile("*/*", "$finalName.part")
-        ?: throw Exception("Could not create .part file URI")
+        ?: throw Exception(str(R.string.main_err_part_create))
     val stream = app.contentResolver.openOutputStream(part.uri)
-        ?: throw Exception("Could not open output stream to .part file")
+        ?: throw Exception(str(R.string.main_err_part_open))
     return Pair(part, stream)
 }
 
@@ -336,7 +336,7 @@ fun TransferLane.promotePartFile(
         }
     }
     if (!part.renameTo(finalName)) {
-        throw Exception("Could not rename \"${part.name}\" to \"$finalName\"")
+        throw Exception(str(R.string.main_err_rename_part, part.name, finalName))
     }
     safCache?.note(
         destinationDir.treeDocumentId(),

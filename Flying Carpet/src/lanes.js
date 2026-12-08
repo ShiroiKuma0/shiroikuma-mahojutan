@@ -12,6 +12,7 @@
 // page draws what it is told.
 
 import { el, icon, pill } from './customize.js';
+import { t, N_, onLanguageChange } from './i18n.js';
 
 const { core } = window.__TAURI__;
 
@@ -22,9 +23,21 @@ function stack() {
   return document.getElementById('laneStack');
 }
 
+/** `text` is the English text; it is shown translated and redrawn when the language changes. */
 function setStatus(lane, text) {
-  lane.status.innerText = text;
+  lane.statusText = text;
+  lane.status.innerText = text ? t(text) : '';
   lane.status.style.display = text ? '' : 'none';
+}
+
+/**
+ * "File 1 of 1" needs no second row; anything else does. The readout comes from the Rust side in
+ * the language in force, so the test reads only its first two numbers — the file and the count,
+ * in whichever order the language puts them, are both 1 only for a single file.
+ */
+export function isSingleFile(total) {
+  const numbers = String(total || '').match(/\d+/g);
+  return !!numbers && numbers.length >= 2 && numbers[0] === '1' && numbers[1] === '1';
 }
 
 function openLane(info) {
@@ -38,14 +51,15 @@ function openLane(info) {
   const sending = info.direction === 'send';
   const title = el('span', 'fork-lane-title');
   title.appendChild(icon(sending ? 'send' : 'receive', sending ? 'share' : 'connect'));
-  title.appendChild(el('span', 'fork-lane-name', info.peer_name || 'Paired device'));
+  const name = el('span', 'fork-lane-name', info.peer_name || t('Paired device'));
+  title.appendChild(name);
   const status = el('span', 'fork-lane-status');
-  const cancel = pill('Cancel', { className: 'fork-lane-cancel', danger: true });
+  const cancel = pill(t('Cancel'), { className: 'fork-lane-cancel', danger: true });
   cancel.onclick = async () => {
     // Said once and then left alone: a running lane stops at its next await, and a second
     // click has nothing more to ask for.
     cancel.disabled = true;
-    cancel.innerText = 'Cancelling…';
+    cancel.querySelector('.fork-pill-label').innerText = t('Cancelling…');
     try {
       await core.invoke('lane_cancel', { lane: info.id });
     } catch (e) {
@@ -73,11 +87,11 @@ function openLane(info) {
     block.appendChild(piece);
   }
 
-  const lane = { block, status, cancel, details, bar, totalDetails, totalBar };
+  const lane = { block, status, cancel, details, bar, totalDetails, totalBar, info, name };
   lanes.set(info.id, lane);
   setStatus(
     lane,
-    info.queued ? 'Queued — it starts when the transfer before it ends.' : 'Connecting…',
+    info.queued ? N_('Queued — it starts when the transfer before it ends.') : N_('Connecting…'),
   );
   stack().appendChild(block);
   stack().hidden = false;
@@ -85,7 +99,7 @@ function openLane(info) {
 
 function startLane(id) {
   const lane = lanes.get(id);
-  if (lane) setStatus(lane, 'Connecting…');
+  if (lane) setStatus(lane, N_('Connecting…'));
 }
 
 function closeLane(id) {
@@ -101,6 +115,16 @@ function showBars(lane) {
   lane.details.style.display = '';
   lane.bar.style.display = '';
 }
+
+// A new language: the words this page put up itself. The readouts follow with the next event.
+onLanguageChange(() => {
+  for (const lane of lanes.values()) {
+    if (!lane.info.peer_name) lane.name.innerText = t('Paired device');
+    if (!lane.cancel.disabled) lane.cancel.querySelector('.fork-pill-label').innerText = t('Cancel');
+    else lane.cancel.querySelector('.fork-pill-label').innerText = t('Cancelling…');
+    if (lane.statusText) setStatus(lane, lane.statusText);
+  }
+});
 
 window.addEventListener('DOMContentLoaded', async () => {
   const appWindow = window.__TAURI__.window.getCurrentWindow();
@@ -125,8 +149,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     showBars(lane);
     lane.details.innerText = event.payload.current;
     lane.totalDetails.innerText = event.payload.total;
-    // "File 1 of 1" needs no second row; anything else does. The same test main.js makes.
-    const multi = !/^File 1 of 1\b/.test(event.payload.total);
+    const multi = !isSingleFile(event.payload.total);
     lane.totalDetails.style.display = multi ? '' : 'none';
     lane.totalBar.style.display = multi ? '' : 'none';
   });

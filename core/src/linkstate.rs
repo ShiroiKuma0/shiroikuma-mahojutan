@@ -60,10 +60,11 @@ impl LinkState {
     /// One line for a log.
     pub fn describe(&self) -> String {
         if !self.wifi {
-            return "not on Wi-Fi".to_string();
+            return crate::i18n::tr("not on Wi-Fi", "Wi-Fi に接続していません").to_string();
         }
-        format!(
+        trf!(
             "{}: network {} MHz, receiving {:.0} Mbit/s on {} MHz, sending {:.0} Mbit/s on {} MHz, signal {} dBm",
+            "{}: ネットワーク {} MHz、受信 {:.0} Mbit/s（{} MHz）、送信 {:.0} Mbit/s（{} MHz）、信号 {} dBm",
             self.iface,
             self.channel_mhz,
             self.rx.mbps,
@@ -204,18 +205,18 @@ pub fn read(_local_ip: IpAddr) -> LinkState {
 #[cfg(target_os = "linux")]
 pub fn reassociate(iface: &str) -> Result<(), String> {
     let active = run("nmcli", &["-t", "-f", "UUID,DEVICE", "connection", "show", "--active"])
-        .ok_or_else(|| "NetworkManager (nmcli) did not answer.".to_string())?;
+        .ok_or_else(|| crate::i18n::tr("NetworkManager (nmcli) did not answer.", "NetworkManager (nmcli) が応答しませんでした。").to_string())?;
     let uuid = active
         .lines()
         .find_map(|line| {
             let (uuid, device) = line.split_once(':')?;
             (device == iface).then(|| uuid.to_string())
         })
-        .ok_or_else(|| format!("No active connection was found on {}.", iface))?;
+        .ok_or_else(|| trf!("No active connection was found on {}.", "{} に有効な接続が見つかりませんでした。", iface))?;
     let output = std::process::Command::new("nmcli")
         .args(["--wait", "45", "connection", "up", "uuid", &uuid, "ifname", iface])
         .output()
-        .map_err(|e| format!("Could not run nmcli: {}", e))?;
+        .map_err(|e| trf!("Could not run nmcli: {}", "nmcli を実行できませんでした: {}", e))?;
     if output.status.success() {
         Ok(())
     } else {
@@ -225,7 +226,7 @@ pub fn reassociate(iface: &str) -> Result<(), String> {
 
 #[cfg(not(target_os = "linux"))]
 pub fn reassociate(_iface: &str) -> Result<(), String> {
-    Err("Reconnecting the Wi-Fi from here is only built for Linux.".to_string())
+    Err(crate::i18n::tr("Reconnecting the Wi-Fi from here is only built for Linux.", "ここから Wi-Fi を再接続できるのは Linux だけです。").to_string())
 }
 
 #[cfg(test)]

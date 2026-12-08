@@ -356,14 +356,14 @@ pub fn unicast_scan_targets(local_ip: Ipv4Addr, prefix_len: u8) -> Option<Vec<Ip
 /// to come back up then would be a silently unreachable device.
 fn bind_presence_socket(local_ip: Ipv4Addr) -> Result<UdpSocket, FCError> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))
-        .map_err(|e| FCError { message: format!("Could not create presence socket: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not create presence socket: {}", "在席確認のソケットを作れません: {}", e) })?;
     socket
         .set_reuse_address(true)
-        .map_err(|e| FCError { message: format!("Could not set SO_REUSEADDR: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not set SO_REUSEADDR: {}", "SO_REUSEADDR を設定できません: {}", e) })?;
     socket.set_broadcast(true).ok();
     let bind_addr = SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, PRESENCE_PORT);
     socket.bind(&bind_addr.into()).map_err(|e| FCError {
-        message: format!("Could not bind UDP port {}: {}", PRESENCE_PORT, e),
+        message: trf!("Could not bind UDP port {}: {}", "UDP ポート {} を開けません: {}", PRESENCE_PORT, e),
     })?;
 
     // Multicast is best-effort everywhere here: broadcast and the unicast sweep carry the
@@ -376,23 +376,23 @@ fn bind_presence_socket(local_ip: Ipv4Addr) -> Result<UdpSocket, FCError> {
     let _ = socket.set_multicast_loop_v4(false);
     socket
         .set_nonblocking(true)
-        .map_err(|e| FCError { message: format!("Could not set the presence socket nonblocking: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not set the presence socket nonblocking: {}", "在席確認のソケットを非ブロッキングにできません: {}", e) })?;
     UdpSocket::from_std(socket.into())
-        .map_err(|e| FCError { message: format!("Could not adopt the presence socket: {}", e) })
+        .map_err(|e| FCError { message: trf!("Could not adopt the presence socket: {}", "在席確認のソケットを使えません: {}", e) })
 }
 
 fn bind_ephemeral_socket() -> Result<UdpSocket, FCError> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))
-        .map_err(|e| FCError { message: format!("Could not create probe socket: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not create probe socket: {}", "問い合わせ用のソケットを作れません: {}", e) })?;
     socket.set_broadcast(true).ok();
     socket
         .bind(&SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0).into())
-        .map_err(|e| FCError { message: format!("Could not bind a probe socket: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not bind a probe socket: {}", "問い合わせ用のソケットを開けません: {}", e) })?;
     socket
         .set_nonblocking(true)
-        .map_err(|e| FCError { message: format!("Could not set the probe socket nonblocking: {}", e) })?;
+        .map_err(|e| FCError { message: trf!("Could not set the probe socket nonblocking: {}", "問い合わせ用のソケットを非ブロッキングにできません: {}", e) })?;
     UdpSocket::from_std(socket.into())
-        .map_err(|e| FCError { message: format!("Could not adopt the probe socket: {}", e) })
+        .map_err(|e| FCError { message: trf!("Could not adopt the probe socket: {}", "問い合わせ用のソケットを使えません: {}", e) })
 }
 
 /// Sends the announcements everywhere they might be heard: multicast, the subnet broadcast
@@ -641,7 +641,7 @@ pub async fn announce_once(
 pub fn parse_device_id(text: &str) -> Result<[u8; 16], FCError> {
     let bytes = crate::pairing::base32_decode(text)?;
     if bytes.len() < 16 {
-        fc_error("Device id is too short")?;
+        fc_error(crate::i18n::tr("Device id is too short", "端末の ID が短すぎます"))?;
     }
     let mut id = [0u8; 16];
     id.copy_from_slice(&bytes[..16]);

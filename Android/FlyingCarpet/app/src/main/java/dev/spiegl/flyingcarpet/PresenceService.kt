@@ -142,18 +142,18 @@ class PresenceService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Reachable for paired devices",
+                str(R.string.pair_presence_channel),
                 // LOW: this notification is a legal requirement of running a foreground
                 // service, not news. It must never make a sound.
                 NotificationManager.IMPORTANCE_LOW,
-            ).apply { description = "Shown while this device can receive from paired devices." }
+            ).apply { description = str(R.string.pair_presence_channel_desc) }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 ARRIVAL_CHANNEL_ID,
-                "Files received",
+                str(R.string.pair_arrival_channel),
                 NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = "Shown when a paired device sends something." }
+            ).apply { description = str(R.string.pair_arrival_channel_desc) }
         )
     }
 
@@ -171,14 +171,14 @@ class PresenceService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Reachable for paired devices")
-            .setContentText("Paired devices can send to this one without it being opened.")
+            .setContentTitle(str(R.string.pair_presence_title))
+            .setContentText(str(R.string.pair_presence_text))
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(open)
             // A standing notification that cannot be switched off from itself is a bad
             // citizen, and this one has a real cost behind it.
-            .addAction(0, "Stop", stop)
+            .addAction(0, str(R.string.pair_presence_stop), stop)
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(
@@ -194,14 +194,18 @@ class PresenceService : Service() {
      * happening, which is exactly the property that makes an unattended receiver feel unsafe.
      */
     private fun notifyArrival(offer: PairedOffer) {
-        val who = offer.name.ifEmpty { "A paired device" }
-        val what = if (offer.fileCount == 1L) {
-            offer.firstName.ifEmpty { "one file" }
+        val who = offer.name.ifEmpty { str(R.string.pair_a_paired_device) }
+        val title = if (offer.fileCount == 1L) {
+            if (offer.firstName.isEmpty()) str(R.string.pair_arrival_one_file, who)
+            else str(R.string.pair_arrival_named_file, who, offer.firstName)
         } else {
-            "${offer.firstName.ifEmpty { "a file" }} and ${offer.fileCount - 1} more"
+            plural(
+                R.plurals.pair_arrival_more_files, (offer.fileCount - 1).toInt(), who,
+                offer.firstName.ifEmpty { str(R.string.pair_arrival_a_file) }, offer.fileCount - 1
+            )
         }
         val notification = NotificationCompat.Builder(this, ARRIVAL_CHANNEL_ID)
-            .setContentTitle("$who sent you $what")
+            .setContentTitle(title)
             .setContentText(makeSizeReadable(offer.totalBytes))
             .setSmallIcon(R.mipmap.ic_launcher)
             .setAutoCancel(true)
@@ -221,15 +225,15 @@ class PresenceService : Service() {
 
     private fun notifyWaiting(peer: PairedPeer) {
         postArrivalStyle(
-            "${peer.displayName} wants to receive a file",
-            "Open this app and pick what to send over the hotspot.",
+            str(R.string.pair_waiting_title, peer.displayName),
+            str(R.string.pair_waiting_text),
         )
     }
 
     private fun notifyNoDestination(peer: PairedPeer) {
         postArrivalStyle(
-            "${peer.displayName} is trying to send you something",
-            "No directory has been chosen to receive into yet. Open this app and pick one.",
+            str(R.string.pair_no_destination_title, peer.displayName),
+            str(R.string.pair_no_destination_text),
         )
     }
 

@@ -83,7 +83,7 @@ class PairedLane(
         private set
 
     private fun heading(): String =
-        (if (sending) "→ " else "← ") + peerName.ifEmpty { "A paired device" }
+        (if (sending) "→ " else "← ") + peerName.ifEmpty { str(R.string.main_a_paired_device) }
 
     // ── what the wire pipeline reads (TransferLane) ───────────────────────────────────────
 
@@ -126,7 +126,7 @@ class PairedLane(
     override fun outputText(msg: String) {
         val line = msg.trim()
         if (line.isEmpty() || line.all { it == '=' }) return
-        log("[${peerName.ifEmpty { "paired device" }}] $line")
+        log("[${peerName.ifEmpty { str(R.string.main_paired_device_tag) }}] $line")
     }
 
     /** A lane never has a hotspot: it runs on the network both devices are already on. */
@@ -160,7 +160,7 @@ class PairedLane(
     fun cancel() {
         if (cancelled || state == State.DONE) return
         cancelled = true
-        outputText("Transfer cancelled.")
+        outputText(str(R.string.main_transfer_cancelled))
         gate.cancel()
         job?.cancel()
         // A read blocked on the socket does not notice a cancelled coroutine; a closed socket
@@ -305,9 +305,9 @@ object TransferLanes {
             val sameDevice = runningNow.any { it.peerId != null && it.peerId == lane.peerId }
             lane.waiting.postValue(
                 if (sameDevice) {
-                    "Queued — it starts when the transfer with this device finishes."
+                    str(R.string.main_queued_same)
                 } else {
-                    "Queued — $MAX_LANES transfers are already running."
+                    str(R.string.main_queued_max, MAX_LANES)
                 }
             )
         }

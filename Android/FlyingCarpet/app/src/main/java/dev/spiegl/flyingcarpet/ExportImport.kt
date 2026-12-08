@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
  * The Export / Import panel — the fork's single home for carrying this app's settings between
  * devices. The visual format is the shiroikuma-kojiki sheet, which shiroikuma-kxkb also follows:
  * one bordered rounded box carries the whole panel — centred bold title, dim description, a bordered
- * tappable folder box (small label over a bold value, **red** when unset and yellow once set), the
+ * tappable directory box (small label over a bold value, **red** when unset and yellow once set), the
  * last-export line, a hairline, 全選択 + the category checkboxes, a hairline, then the ArcaneChat
  * button bar — Cancel alone on the left, Import and Export grouped on the right, all round pills.
  *
@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
  * it. Failures ("Export failed…", "No categories selected.") only close the info dialog, leaving the
  * panel open so the problem can be fixed on the spot.
  *
- * The folder is a real filesystem path (All-Files-Access, no SAF) so the automation receiver can be
+ * The directory is a real filesystem path (All-Files-Access, no SAF) so the automation receiver can be
  * handed an absolute `path` by 自由作業盤 and write to exactly the same place, with exactly the same
  * name, as this panel does.
  */
@@ -96,7 +96,7 @@ class ExportImportPanel(
         content.removeAllViews()
 
         content.addView(
-            ForkDialog.heading(activity, "Export / Import").apply {
+            ForkDialog.heading(activity, activity.getString(R.string.ui_s_export)).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(2), 0, dp(6))
             },
@@ -104,8 +104,7 @@ class ExportImportPanel(
         content.addView(
             ForkDialog.label(
                 activity,
-                "Save everything you have set in this app to one .zip in your backup directory, or " +
-                    "restore it from one. Importing merges: categories the file doesn’t carry are left alone.",
+                activity.getString(R.string.ui_e_intro),
                 13f,
                 color = dim,
             ).apply { setPadding(0, 0, 0, dp(10)) },
@@ -113,10 +112,10 @@ class ExportImportPanel(
 
         if (!hasAllFilesAccess()) {
             content.addView(
-                ForkDialog.label(activity, "This app needs All-Files-Access to write into your backup directory.", 13f, color = red),
+                ForkDialog.label(activity, activity.getString(R.string.ui_e_needs_access), 13f, color = red),
             )
             content.addView(
-                ForkDialog.pill(activity, "Grant access", main = true) { requestAllFilesAccess() }.apply {
+                ForkDialog.pill(activity, activity.getString(R.string.ui_e_grant), main = true) { requestAllFilesAccess() }.apply {
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = dp(8) }
@@ -154,7 +153,7 @@ class ExportImportPanel(
             }
             setOnClickListener { editDirectory(path) }
             addView(
-                ForkDialog.label(activity, "Backup directory  ›", 12f).apply {
+                ForkDialog.label(activity, activity.getString(R.string.ui_e_dir_link), 12f).apply {
                     Icons.lead(
                         this, Icons.Icon.DIRECTORY, IconRole.SHARE, sizeDp = 14f,
                         color = if (path == null) red else null,
@@ -164,7 +163,7 @@ class ExportImportPanel(
             addView(
                 ForkDialog.label(
                     activity,
-                    path ?: "No backup directory set — tap to choose one",
+                    path ?: activity.getString(R.string.ui_e_dir_unset_tap),
                     15f,
                     color = if (path == null) red else dim,
                     bold = true,
@@ -176,7 +175,7 @@ class ExportImportPanel(
         }
     }
 
-    /** The "latest export" line, queried from the folder every time the panel opens. */
+    /** The "latest export" line, queried from the directory every time the panel opens. */
     private fun statusLine(): View {
         val (message, warn) = lastExportStatus()
         return ForkDialog.label(activity, message, 14f, color = if (warn) red else dim).apply {
@@ -185,14 +184,14 @@ class ExportImportPanel(
     }
 
     private fun lastExportStatus(): Pair<String, Boolean> {
-        if (Backup.exportDir(activity) == null) return "No backup directory set." to true
+        if (Backup.exportDir(activity) == null) return activity.getString(R.string.ui_e_dir_unset) to true
         val newest = Backup.listBackups(activity).firstOrNull()
-            ?: return "No backup in this directory yet." to true
+            ?: return activity.getString(R.string.ui_e_no_backup) to true
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(newest.lastModified()))
-        return "Latest export: $stamp (${Backup.humanSize(newest.length())})" to false
+        return activity.getString(R.string.ui_e_latest, stamp, Backup.humanSize(newest.length())) to false
     }
 
-    private fun selectAllRow(): View = checkbox("Select all", bold = true).apply {
+    private fun selectAllRow(): View = checkbox(activity.getString(R.string.ui_e_select_all), bold = true).apply {
         isChecked = selected.size == Cat.values().size
         setOnClickListener {
             if (isChecked) selected.addAll(Cat.values()) else selected.clear()
@@ -200,7 +199,7 @@ class ExportImportPanel(
         }
     }
 
-    private fun categoryRow(cat: Cat): View = checkbox(cat.label).apply {
+    private fun categoryRow(cat: Cat): View = checkbox(cat.title(activity)).apply {
         isChecked = cat in selected
         setOnCheckedChangeListener { _, checked -> if (checked) selected.add(cat) else selected.remove(cat) }
     }
@@ -216,16 +215,16 @@ class ExportImportPanel(
         clipChildren = false
         clipToPadding = false
         setPadding(0, dp(14), 0, 0)
-        addView(ForkDialog.pill(activity, "Cancel") { dismissPanel() })
+        addView(ForkDialog.pill(activity, activity.getString(R.string.ui_s_cancel)) { dismissPanel() })
         addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
         addView(
-            ForkDialog.pill(activity, "Import") { onImport() }.apply {
+            ForkDialog.pill(activity, activity.getString(R.string.ui_e_import)) { onImport() }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { marginEnd = dp(8) }
             },
         )
-        addView(ForkDialog.pill(activity, "Export", main = true) { onExport() })
+        addView(ForkDialog.pill(activity, activity.getString(R.string.ui_e_export), main = true) { onExport() })
     }
 
     // ── Export ───────────────────────────────────────────────────────────────────────────────
@@ -233,7 +232,7 @@ class ExportImportPanel(
     private fun onExport() {
         if (!ensureReady()) return
         if (selected.isEmpty()) {
-            ForkDialog.alert(activity, "Export", "No categories selected.")
+            ForkDialog.alert(activity, activity.getString(R.string.ui_e_export), activity.getString(R.string.ui_e_none_selected))
             return
         }
         val dir = File(Backup.exportDir(activity)!!)
@@ -251,17 +250,17 @@ class ExportImportPanel(
             outcome.onSuccess { (file, result) ->
                 val body = buildString {
                     appendLine(file.absolutePath)
-                    appendLine("${Backup.humanSize(file.length())} · ${result.lines.size} categories")
+                    appendLine(activity.getString(R.string.ui_e_categories, Backup.humanSize(file.length()), result.lines.size))
                     result.lines.forEach { appendLine("· $it") }
-                    if (result.errors.isNotEmpty()) appendLine("⚠ failed: ${result.errors.joinToString(", ")}")
+                    if (result.errors.isNotEmpty()) appendLine(activity.getString(R.string.ui_e_failed_list, result.errors.joinToString(", ") { Cat.titleOf(activity, it) }))
                 }.trim()
                 // Success: acknowledging closes this dialog, the panel, and the UI page.
                 ForkDialog.info(
-                    activity, "Export finished", body,
-                    listOf("OK" to { d: Dialog -> closeChain(d) }),
+                    activity, activity.getString(R.string.ui_e_export_done), body,
+                    listOf(activity.getString(R.string.ui_d_ok) to { d: Dialog -> closeChain(d) }),
                 )
             }.onFailure { e ->
-                ForkDialog.alert(activity, "Export failed", e.message ?: e.javaClass.simpleName)
+                ForkDialog.alert(activity, activity.getString(R.string.ui_e_export_failed), e.message ?: e.javaClass.simpleName)
             }
         }
     }
@@ -271,25 +270,25 @@ class ExportImportPanel(
     private fun onImport() {
         if (!ensureReady()) return
         if (selected.isEmpty()) {
-            ForkDialog.alert(activity, "Import", "No categories selected.")
+            ForkDialog.alert(activity, activity.getString(R.string.ui_e_import), activity.getString(R.string.ui_e_none_selected))
             return
         }
         val backups = Backup.listBackups(activity)
         if (backups.isEmpty()) {
-            ForkDialog.alert(activity, "Import", "No backup of this app was found in the backup directory.")
+            ForkDialog.alert(activity, activity.getString(R.string.ui_e_import), activity.getString(R.string.ui_e_no_app_backup))
             return
         }
         // A picker: every backup a full-width pill with the file icon, newest first.
         ForkMenu.show(
             activity,
-            "Choose a backup",
+            activity.getString(R.string.ui_e_choose_backup),
             backups.map { file ->
                 ForkMenu.Action(
                     file.name, Icons.Icon.FILE, IconRole.SHARE,
                     detail = Backup.humanSize(file.length()),
                 ) { runImport(file) }
             },
-            cancelLabel = "Cancel",
+            cancelLabel = activity.getString(R.string.ui_s_cancel),
         )
     }
 
@@ -306,20 +305,20 @@ class ExportImportPanel(
             outcome.onSuccess { result ->
                 val body = buildString {
                     result.lines.forEach { appendLine("· $it") }
-                    if (result.lines.isEmpty()) appendLine("Nothing in this backup matched the selected categories.")
-                    if (result.errors.isNotEmpty()) appendLine("⚠ failed: ${result.errors.joinToString(", ")}")
+                    if (result.lines.isEmpty()) appendLine(activity.getString(R.string.ui_e_nothing_matched))
+                    if (result.errors.isNotEmpty()) appendLine(activity.getString(R.string.ui_e_failed_list, result.errors.joinToString(", ") { Cat.titleOf(activity, it) }))
                     appendLine()
-                    append("Restart the app for everything to take effect.")
+                    append(activity.getString(R.string.ui_e_restart_hint))
                 }.trim()
                 ForkDialog.info(
-                    activity, "Import finished", body,
+                    activity, activity.getString(R.string.ui_e_import_done), body,
                     listOf(
-                        "Later" to { d: Dialog -> closeChain(d) },
-                        "Restart now" to { _: Dialog -> restartApp() },
+                        activity.getString(R.string.ui_e_later) to { d: Dialog -> closeChain(d) },
+                        activity.getString(R.string.ui_e_restart_now) to { _: Dialog -> restartApp() },
                     ),
                 )
             }.onFailure { e ->
-                ForkDialog.alert(activity, "Import failed", e.message ?: e.javaClass.simpleName)
+                ForkDialog.alert(activity, activity.getString(R.string.ui_e_import_failed), e.message ?: e.javaClass.simpleName)
             }
         }
     }
@@ -331,7 +330,7 @@ class ExportImportPanel(
         Runtime.getRuntime().exit(0)
     }
 
-    // ── Folder ───────────────────────────────────────────────────────────────────────────────
+    // ── Directory ─────────────────────────────────────────────────────────────────────────────
 
     private fun ensureReady(): Boolean {
         if (!hasAllFilesAccess()) {
@@ -346,11 +345,11 @@ class ExportImportPanel(
     /** Type a path, or browse for one. Same model as the sister apps: a real path, not a SAF tree. */
     private fun editDirectory(current: String?) {
         val content = ForkDialog.box(activity)
-        content.addView(ForkDialog.heading(activity, "Backup directory", sizeSp = 17f))
+        content.addView(ForkDialog.heading(activity, activity.getString(R.string.ui_e_backup_dir), sizeSp = 17f))
         content.addView(
             ForkDialog.label(
                 activity,
-                "The directory every 白い熊 app writes its backups into, e.g. /storage/emulated/0/〇/[979] バックアップ.",
+                activity.getString(R.string.ui_e_backup_dir_note),
                 13f, color = dim,
             ).apply { setPadding(0, dp(8), 0, dp(8)) },
         )
@@ -374,7 +373,7 @@ class ExportImportPanel(
             setPadding(0, dp(16), 0, 0)
         }
         row.addView(
-            ForkDialog.pill(activity, "Browse") {
+            ForkDialog.pill(activity, activity.getString(R.string.ui_e_browse)) {
                 d.dismiss()
                 val start = current?.let { File(it) }?.takeIf { it.isDirectory }
                     ?: Environment.getExternalStorageDirectory()
@@ -386,7 +385,7 @@ class ExportImportPanel(
             },
         )
         row.addView(
-            ForkDialog.pill(activity, "Save", main = true) {
+            ForkDialog.pill(activity, activity.getString(R.string.ui_e_save), main = true) {
                 d.dismiss()
                 saveDirectory(input.text.toString())
             },
@@ -409,10 +408,10 @@ class ExportImportPanel(
         // The directory browser, as the theme's picker: one icon column, the two things that
         // are not a subdirectory (take this one, go up) parted from the list by a line.
         val rows = mutableListOf<ForkMenu.Entry>()
-        rows += ForkMenu.Action("Use this directory", Icons.Icon.CHECK, IconRole.CONNECT) { onPick(dir) }
+        rows += ForkMenu.Action(activity.getString(R.string.ui_e_use_dir), Icons.Icon.CHECK, IconRole.CONNECT) { onPick(dir) }
         dir.parentFile?.let { parent ->
             rows += ForkMenu.Action(
-                "Up to ${parent.name.ifBlank { "/" }}", Icons.Icon.UP, IconRole.VIEW, opens = true,
+                activity.getString(R.string.ui_e_up_to, parent.name.ifBlank { "/" }), Icons.Icon.UP, IconRole.VIEW, opens = true,
             ) { browse(parent, onPick) }
         }
         if (subDirs.isNotEmpty()) rows += ForkMenu.Divider
@@ -421,7 +420,7 @@ class ExportImportPanel(
                 browse(sub, onPick)
             }
         }
-        ForkMenu.show(activity, dir.absolutePath, rows, cancelLabel = "Cancel")
+        ForkMenu.show(activity, dir.absolutePath, rows, cancelLabel = activity.getString(R.string.ui_s_cancel))
     }
 
     private fun hasAllFilesAccess(): Boolean =
@@ -439,24 +438,24 @@ class ExportImportPanel(
             try {
                 activity.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             } catch (e2: Exception) {
-                ForkDialog.alert(activity, "All-Files-Access", "Could not open the All-Files-Access settings screen.")
+                ForkDialog.alert(activity, activity.getString(R.string.ui_e_all_files), activity.getString(R.string.ui_e_all_files_unopened))
             }
         }
     }
 }
 
 /**
- * The one-line folder summary the UI page shows under its "Export / Import…" row, and the colour it
- * is drawn in — **red** while no folder is set (白い熊, 2026-07-25: an unset backup folder must be
+ * The one-line directory summary the UI page shows under its "Export / Import…" row, and the colour it
+ * is drawn in — **red** while no directory is set (白い熊, 2026-07-25: an unset backup directory must be
  * impossible to miss anywhere it appears), the page's own label colour once one is.
  */
 object ExportImportStatus {
     fun summary(context: Context): Pair<String, Boolean> {
-        val path = Backup.exportDir(context) ?: return "No backup directory set." to true
+        val path = Backup.exportDir(context) ?: return context.getString(R.string.ui_e_dir_unset) to true
         val newest = Backup.listBackups(context).firstOrNull()
-            ?: return "$path — no backup yet." to true
+            ?: return context.getString(R.string.ui_e_summary_none, path) to true
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(newest.lastModified()))
-        return "$path — latest $stamp" to false
+        return context.getString(R.string.ui_e_summary_latest, path, stamp) to false
     }
 
     fun color(context: Context, warn: Boolean): Int =

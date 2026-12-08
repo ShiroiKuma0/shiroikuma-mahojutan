@@ -111,9 +111,9 @@ enum class ConflictRule {
     }
 
     val label: String get() = when (this) {
-        Skip -> "skip"
-        Overwrite -> "overwrite"
-        Rename -> "rename"
+        Skip -> str(R.string.main_rule_skip)
+        Overwrite -> str(R.string.main_rule_overwrite)
+        Rename -> str(R.string.main_rule_rename)
     }
 
     companion object {
@@ -196,6 +196,12 @@ class MainViewModel(private val application: Application) :
     // those is a PairedLane of its own (TransferLanes.kt). The `override`s below are what the
     // shared wire pipeline reads, through TransferLane.
     override val app: Application get() = application
+
+    init {
+        // The transfer engine's strings follow the app's language through Str (Utilities.kt).
+        Str.init(application)
+    }
+
     override val hasReceiveDir: Boolean get() = this::receiveDir.isInitialized
 
     override lateinit var mode: Mode
@@ -539,7 +545,7 @@ class MainViewModel(private val application: Application) :
     }
 
     suspend fun startTransfer() {
-        outputText("\nStarting Transfer")
+        outputText("\n" + str(R.string.main_starting_transfer))
         acquireTransferLocks()
         // Derive the hotspot PSK up front, while `password` is still known to be the one the
         // peer joined with. Deriving it at handshake time instead left a multi-second window —
@@ -556,14 +562,11 @@ class MainViewModel(private val application: Application) :
             // visible log did not account for (2026-08-10). These three states tell them apart.
             if (password.isEmpty() && pairedSession?.overHotspot != true) {
                 val how = when {
-                    hotspotRunning -> "after starting our own hotspot"
-                    peerIP != null -> "after joining the peer's hotspot"
-                    else -> "without ever hosting or joining a hotspot"
+                    hotspotRunning -> R.string.main_err_no_pw_own
+                    peerIP != null -> R.string.main_err_no_pw_joined
+                    else -> R.string.main_err_no_pw_none
                 }
-                throw Exception(
-                    "Hotspot transfer started $how, but no password was ever exchanged over " +
-                        "Bluetooth. Cancel and start the transfer again."
-                )
+                throw Exception(str(how))
             }
             // Fork: a paired hotspot keys the handshake from the group key itself. The
             // derived Wi-Fi password above is a radio credential and nothing more — someone
@@ -574,7 +577,7 @@ class MainViewModel(private val application: Application) :
             val paired = pairedSession
             if (paired != null && paired.overHotspot) {
                 psk = derivePairedPsk(
-                    paired.key ?: throw Exception("No pairing key for that device; pair it again.")
+                    paired.key ?: throw Exception(str(R.string.main_err_no_pair_key))
                 )
             } else {
                 withContext(Dispatchers.IO) { psk = derivePsk(password) }
@@ -735,8 +738,8 @@ class MainViewModel(private val application: Application) :
                     password = generatePassword()
                     val (derivedSsid, _) = getSsidAndKey(password)
                     ssid = derivedSsid
-                    outputText("Password: $password")
-                    outputText("Sending it to the other device over Bluetooth...")
+                    outputText(str(R.string.main_password, password))
+                    outputText(str(R.string.main_pw_sending_bt))
                     // our half of the exchange is done, as in the hotspot host branch below:
                     // a post-bond reconnection must not replay read-OS -> write-OS from here
                     bluetooth.bluetoothReceiver.exchangeComplete = true
@@ -748,19 +751,19 @@ class MainViewModel(private val application: Application) :
                     // the peripheral: its password is there to be read rather than waited for.
                     // This is the arrangement that keeps a Linux peer from ever having to connect
                     // out -- see the role comment in core/src/linux/bluetooth.rs.
-                    outputText("Reading the password from the other device...")
+                    outputText(str(R.string.main_pw_reading))
                     bluetooth.bluetoothReceiver.read(SSID_CHARACTERISTIC_UUID)
                 } else {
                     // We are the peripheral, and the receiving device has the password: wait for
                     // it to be written to us. gotPassword() picks the transfer up from there.
-                    outputText("Waiting for the other device to send us the password over Bluetooth...")
+                    outputText(str(R.string.main_pw_waiting_bt))
                 }
                 return
             }
             if (mode == Mode.Receiving) {
                 password = generatePassword()
-                outputText("Password: $password")
-                outputText("Enter this password on the sending device, or scan the QR code with it.")
+                outputText(str(R.string.main_password, password))
+                outputText(str(R.string.main_pw_enter_hint))
                 displaySharedNetworkPassword(password)
                 launchSharedNetworkTransfer()
             } else {
@@ -807,7 +810,7 @@ class MainViewModel(private val application: Application) :
                 // scan qr code
                 val options = ScanOptions()
                 options.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                options.setPrompt("Start transfer on the other device and scan the QR code displayed.")
+                options.setPrompt(str(R.string.main_scan_prompt))
                 options.setOrientationLocked(false)
                 barcodeLauncher.launch(options)
             }
@@ -836,7 +839,7 @@ class MainViewModel(private val application: Application) :
                 // report it. Rethrow so cancellation propagates instead of being swallowed.
                 throw e
             } catch (e: Exception) {
-                outputText("Transfer error: ${e.message}\n")
+                outputText(str(R.string.main_transfer_error, e.message) + "\n")
             } finally {
                 // runs on success, error, and cancellation alike
                 finishTransfer()
@@ -849,15 +852,13 @@ class MainViewModel(private val application: Application) :
             .getSystemService(AppCompatActivity.CONNECTIVITY_SERVICE) as ConnectivityManager
         val (network, localIp, prefixLength) = getSharedNetworkAndIp(connectivityManager)
             ?: throw Exception(
-                "No network connection. Shared Network mode requires both devices to be "
-                        + "connected to the same network. Connect to WiFi (or wired Ethernet) "
-                        + "or use Hotspot mode."
+                str(R.string.main_err_no_network)
             )
         // route our traffic over this network even if Android prefers another one, e.g.
         // cellular because the local network has no internet access
         connectivityManager.bindProcessToNetwork(network)
         boundToWifiNetwork = true
-        outputText("Local IP: ${localIp.hostAddress}/$prefixLength")
+        outputText(str(R.string.main_local_ip, "${localIp.hostAddress}/$prefixLength"))
 
         // Receiver is TCP server (consistent with hotspot same-platform convention where the
         // receiver hosts). Bind the listener *before* discovery so it's ready when the sender
@@ -867,7 +868,7 @@ class MainViewModel(private val application: Application) :
                 server = ServerSocket(PORT)
                 server.soTimeout = 1_000 // poll interval so the accept loop in startTCP() notices cancellation
             }
-            outputText("TCP listener ready on port $PORT.")
+            outputText(str(R.string.main_tcp_ready, PORT))
         }
 
         val role = if (mode == Mode.Sending) DiscoveryRole.SENDER else DiscoveryRole.RECEIVER
@@ -889,12 +890,12 @@ class MainViewModel(private val application: Application) :
                     // Not an error, so don't surface it. Rethrow so cancellation propagates.
                     throw e
                 } catch (e: Exception) {
-                    outputText("Discovery error: ${e.message}")
+                    outputText(str(R.string.main_discovery_error, e.message))
                 }
             }
         } else {
             // discoverPeer() searches until the peer is found or the transfer is cancelled
-            val peer = discovery.discoverPeer() ?: throw Exception("Discovery cancelled.")
+            val peer = discovery.discoverPeer() ?: throw Exception(str(R.string.main_discovery_cancelled))
             discoveryManager = null
             peerIP = peer
         }
@@ -925,8 +926,7 @@ class MainViewModel(private val application: Application) :
                 && !activeCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         if (weAreTunnelled) {
             outputText(
-                "A VPN is active on this device. Flying Carpet needs direct access to the "
-                    + "local network, so if the transfer doesn't connect, turn the VPN off and try again."
+                str(R.string.main_vpn_active)
             )
         }
     }
@@ -981,10 +981,9 @@ class MainViewModel(private val application: Application) :
         // one has to produce something the user can act on.
         val target = peerIP
             ?: throw Exception(
-                "Never learned the other device's address on this network. "
-                        + "Start the transfer again, or use Shared Network mode."
+                str(R.string.main_err_no_peer_addr)
             )
-        outputText("Connecting to $peerDescription at ${target.hostAddress}:$PORT...")
+        outputText(str(R.string.main_connecting_to, peerDescription, "${target.hostAddress}:$PORT"))
         val deadline = System.currentTimeMillis() + 30_000
         var attempt = 0
         while (true) {
@@ -994,14 +993,14 @@ class MainViewModel(private val application: Application) :
                 socket.connect(InetSocketAddress(target, PORT), 5000)
                 client = socket
                 if (attempt > 1) {
-                    outputText("Connected on attempt $attempt.")
+                    outputText(str(R.string.main_connected_attempt, attempt))
                 }
                 return
             } catch (e: Exception) {
                 if (System.currentTimeMillis() >= deadline) {
-                    throw Exception("Failed to connect to peer after $attempt attempts: ${e.message}")
+                    throw Exception(str(R.string.main_err_connect_failed, attempt, e.message))
                 }
-                outputText("Connection attempt $attempt failed, retrying...")
+                outputText(str(R.string.main_attempt_failed, attempt))
                 delay(2000)
             }
         }
@@ -1011,7 +1010,7 @@ class MainViewModel(private val application: Application) :
     private val localOnlyHotspotCallback = object : WifiManager.LocalOnlyHotspotCallback() {
         override fun onFailed(reason: Int) {
             super.onFailed(reason)
-            outputText("The hotspot could not be started: ${localOnlyFailure(reason)}")
+            outputText(str(R.string.main_hotspot_failed, localOnlyFailure(reason)))
             hotspotRunning = false
             // Nothing else is coming. Without this the transfer sat armed for ever on a
             // hotspot that was never going to exist.
@@ -1031,7 +1030,7 @@ class MainViewModel(private val application: Application) :
                 // Say so. This is the one branch that gave the hotspot back without a word, and it
                 // is the branch a stale transferFinished latch used to steer us into: the log ended
                 // at "Started hotspot" and nothing ever followed.
-                outputText("Hotspot came up after the transfer was cancelled — releasing it")
+                outputText(str(R.string.main_hotspot_late))
                 res?.close()
                 hotspotRunning = false
                 return
@@ -1043,7 +1042,7 @@ class MainViewModel(private val application: Application) :
             if (res != null) {
                 reservation = res
             } else {
-                outputText("Failed to get hotspot reservation")
+                outputText(str(R.string.main_hotspot_no_reservation))
                 cleanUpTransfer()
                 return
             }
@@ -1070,7 +1069,7 @@ class MainViewModel(private val application: Application) :
 
         override fun onStopped() {
             super.onStopped()
-            outputText("Hotspot stopped")
+            outputText(str(R.string.main_hotspot_stopped))
             hotspotRunning = false
         }
     }
@@ -1103,8 +1102,8 @@ class MainViewModel(private val application: Application) :
             displayQrCode(ssid, password)
         }
 
-        outputText("SSID: $ssid")
-        outputText("Password: $password")
+        outputText(str(R.string.main_ssid, ssid))
+        outputText(str(R.string.main_password, password))
 
         transferCoroutine = GlobalScope.launch {
             try {
@@ -1114,7 +1113,7 @@ class MainViewModel(private val application: Application) :
                 // propagates instead of being swallowed and reported.
                 throw e
             } catch (e: Exception) {
-                outputText("Transfer error: ${e.message}\n")
+                outputText(str(R.string.main_transfer_error, e.message) + "\n")
             } finally {
                 // runs on success, error, and cancellation alike
                 finishTransfer()
@@ -1150,7 +1149,7 @@ class MainViewModel(private val application: Application) :
     private fun fallBackToLocalOnlyHotspot(why: String) {
         if (wifiDirectSettled) return
         wifiDirectSettled = true
-        outputText("Wi-Fi Direct unavailable ($why) — falling back to the standard hotspot.")
+        outputText(str(R.string.main_wfd_fallback, why))
         // Fork: the fallback is where a paired hotspot stops being ceremony-free. Android
         // chooses LocalOnlyHotspot's SSID and password itself ("AndroidShare_9975"), so
         // nothing about them can be derived and the other device has no way to work out what
@@ -1158,9 +1157,7 @@ class MainViewModel(private val application: Application) :
         // is then the answer, not a bug, and the transfer still completes.
         if (pairedSession?.overHotspot == true) {
             outputText(
-                "This hotspot's name and password are chosen by Android, so the other device " +
-                    "cannot work them out from the pairing. Scan the QR code on it, or type " +
-                    "the password shown below."
+                str(R.string.main_android_chose_creds)
             )
         }
         removeWifiDirectGroup()
@@ -1193,7 +1190,7 @@ class MainViewModel(private val application: Application) :
         val mgr = application.getSystemService(AppCompatActivity.WIFI_P2P_SERVICE) as? WifiP2pManager
         val ch = mgr?.initialize(application, Looper.getMainLooper(), null)
         if (mgr == null || ch == null) {
-            fallBackToLocalOnlyHotspot("this device has no Wi-Fi Direct")
+            fallBackToLocalOnlyHotspot(str(R.string.main_wfd_none))
             return
         }
         p2pManager = mgr
@@ -1221,22 +1218,22 @@ class MainViewModel(private val application: Application) :
 
         // createGroup's onSuccess only means the request was accepted, so the credentials are
         // taken from the group itself once it exists rather than assumed from the config.
-        outputText("Starting a 5 GHz Wi-Fi Direct hotspot...")
+        outputText(str(R.string.main_wfd_starting))
         try {
             mgr.createGroup(ch, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() = readWifiDirectGroup(mgr, ch, attempt = 0)
                 override fun onFailure(reason: Int) =
-                    fallBackToLocalOnlyHotspot("group creation refused — ${p2pFailure(reason)}")
+                    fallBackToLocalOnlyHotspot(str(R.string.main_wfd_refused, p2pFailure(reason)))
             })
         } catch (e: Exception) {
-            fallBackToLocalOnlyHotspot("group creation threw: ${e.message}")
+            fallBackToLocalOnlyHotspot(str(R.string.main_wfd_threw, e.message))
             return
         }
 
         // Neither listener is guaranteed to fire on every driver. Without this the transfer would
         // sit on "Starting a 5 GHz Wi-Fi Direct hotspot..." for ever.
         handler.postDelayed({
-            fallBackToLocalOnlyHotspot("it did not come up within ${WIFI_DIRECT_TIMEOUT_MS / 1000}s")
+            fallBackToLocalOnlyHotspot(str(R.string.main_wfd_timeout, WIFI_DIRECT_TIMEOUT_MS / 1000))
         }, WIFI_DIRECT_TIMEOUT_MS)
     }
 
@@ -1252,12 +1249,12 @@ class MainViewModel(private val application: Application) :
                 if (attempt < WIFI_DIRECT_GROUP_READ_ATTEMPTS) {
                     handler.postDelayed({ readWifiDirectGroup(mgr, ch, attempt + 1) }, 400)
                 } else {
-                    fallBackToLocalOnlyHotspot("its details never became readable")
+                    fallBackToLocalOnlyHotspot(str(R.string.main_wfd_unreadable))
                 }
                 return@requestGroupInfo
             }
             if (!transferIsRunning) {
-                outputText("Wi-Fi Direct came up after the transfer was cancelled — releasing it")
+                outputText(str(R.string.main_wfd_late))
                 removeWifiDirectGroup()
                 return@requestGroupInfo
             }
@@ -1274,9 +1271,9 @@ class MainViewModel(private val application: Application) :
                 freq >= 5925 -> "6 GHz"
                 freq >= 4900 -> "5 GHz"
                 freq > 0 -> "2.4 GHz"
-                else -> "an unreported band"
+                else -> str(R.string.main_band_unknown)
             }
-            outputText("Wi-Fi Direct hotspot up on $band${if (freq > 0) " ($freq MHz)" else ""}.")
+            outputText(str(R.string.main_wfd_up, band + if (freq > 0) " ($freq MHz)" else ""))
             hotspotCredentialsReady()
         }
     }
@@ -1305,21 +1302,18 @@ class MainViewModel(private val application: Application) :
         if (!canStartLocalOnlyHotspot()) return
         try {
             wifiManager.startLocalOnlyHotspot(localOnlyHotspotCallback, handler)
-            outputText("Started hotspot. Waiting for the other device to join...")
+            outputText(str(R.string.main_hotspot_started))
         } catch (e: SecurityException) {
             // Reached when checkSelfPermission says yes and the framework still says no —
             // which happens: an app-op can be revoked underneath a granted permission, and
             // EMUI's own permission manager does exactly that. Say which call failed and what
             // to do, rather than handing over the framework's own words and nothing else.
             outputText(
-                "The fallback hotspot was refused: ${e.message}. Give this app Location " +
-                    "permission in Android's settings — the Wi-Fi framework requires it to " +
-                    "start a hotspot on this version of Android, and it is not used to work " +
-                    "out where you are."
+                str(R.string.main_fallback_refused, e.message)
             )
             cleanUpTransfer()
         } catch (e: Exception) {
-            outputText("The fallback hotspot could not be started: ${e.message}")
+            outputText(str(R.string.main_fallback_failed, e.message))
             cleanUpTransfer()
         }
     }
@@ -1334,7 +1328,7 @@ class MainViewModel(private val application: Application) :
             application, Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            outputText("The fallback hotspot needs Location permission on this version of Android.")
+            outputText(str(R.string.main_fallback_needs_location))
             // Resumed by the launcher, which knows to come back here rather than restart
             // Wi-Fi Direct — that would only be refused again for the same reason.
             awaitingLocationForFallback = true
@@ -1350,9 +1344,7 @@ class MainViewModel(private val application: Application) :
         } ?: true
         if (!locationOn) {
             outputText(
-                "Android's Location switch is off, and the Wi-Fi framework will not start a " +
-                    "hotspot on this version while it is. Turn it on in Quick Settings and " +
-                    "start the transfer again. Nothing here uses your position."
+                str(R.string.main_location_switch_off)
             )
             cleanUpTransfer()
             return false
@@ -1367,13 +1359,12 @@ class MainViewModel(private val application: Application) :
      * retrying, P2P_UNSUPPORTED never will be.
      */
     private fun p2pFailure(reason: Int): String = when (reason) {
-        WifiP2pManager.P2P_UNSUPPORTED -> "this device does not support Wi-Fi Direct"
+        WifiP2pManager.P2P_UNSUPPORTED -> str(R.string.main_p2p_unsupported)
         WifiP2pManager.BUSY ->
-            "the Wi-Fi framework is busy; a Wi-Fi Direct group may already exist, here or in " +
-                "another app. Turning Wi-Fi off and on again clears a stranded one."
-        WifiP2pManager.NO_SERVICE_REQUESTS -> "no service requests were registered"
-        WifiP2pManager.ERROR -> "the framework reported an internal error"
-        else -> "reason $reason"
+            str(R.string.main_p2p_busy)
+        WifiP2pManager.NO_SERVICE_REQUESTS -> str(R.string.main_p2p_no_requests)
+        WifiP2pManager.ERROR -> str(R.string.main_p2p_error)
+        else -> str(R.string.main_reason_code, reason)
     }
 
     /**
@@ -1381,15 +1372,14 @@ class MainViewModel(private val application: Application) :
      */
     private fun localOnlyFailure(reason: Int): String = when (reason) {
         WifiManager.LocalOnlyHotspotCallback.ERROR_NO_CHANNEL ->
-            "no free Wi-Fi channel — another access point or Wi-Fi Direct group may be using " +
-                "the radio"
+            str(R.string.main_lo_no_channel)
         WifiManager.LocalOnlyHotspotCallback.ERROR_GENERIC ->
-            "the framework refused without saying why"
+            str(R.string.main_lo_generic)
         WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE ->
-            "the Wi-Fi hardware is in a mode that cannot also host a hotspot"
+            str(R.string.main_lo_incompatible)
         WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED ->
-            "tethering is disallowed on this device, possibly by a policy or the carrier"
-        else -> "reason $reason"
+            str(R.string.main_lo_tethering)
+        else -> str(R.string.main_reason_code, reason)
     }
 
     /** Entry point for the permission launcher, which cannot see a private function. */
@@ -1450,7 +1440,7 @@ class MainViewModel(private val application: Application) :
         // process -- and the platform starts throwing once an app has about a hundred outstanding.
         releaseNetwork()
         joinAttempts += 1
-        outputText("Joining $ssid — this drops your other WiFi until the transfer is done")
+        outputText(str(R.string.main_joining, ssid))
         awaitingApSince = System.currentTimeMillis()
         waitForPeerAp(0)
     }
@@ -1487,13 +1477,13 @@ class MainViewModel(private val application: Application) :
         val waited = System.currentTimeMillis() - awaitingApSince
         if (visible || waited >= JOIN_AP_WAIT_MS) {
             if (!visible) {
-                outputText("Haven't seen \"$ssid\" on the air yet — asking to join anyway.")
+                outputText(str(R.string.main_not_seen_ssid, ssid))
             }
             requestPeerNetwork()
             return
         }
         if (attempt == 0) {
-            outputText("Waiting for the other device's hotspot to come on the air...")
+            outputText(str(R.string.main_waiting_ap))
         }
         // startScan() is throttled to a handful of calls a minute, so nudge it occasionally and
         // let the system's own scan cycle fill in between. Reading results is not throttled.
@@ -1538,7 +1528,7 @@ class MainViewModel(private val application: Application) :
             "mac" -> Peer.macOS
             "windows" -> Peer.Windows
             else -> {
-                outputText("Error: peer sent an unsupported OS.")
+                outputText(str(R.string.main_err_peer_os))
                 return
             }
         }
@@ -1549,8 +1539,7 @@ class MainViewModel(private val application: Application) :
         if (!transferIsRunning) {
             if (onIdlePeerContact?.invoke(peerOS, peerId) != true) {
                 outputText(
-                    "A device made contact over Bluetooth, but nothing is set up to receive " +
-                        "from it here."
+                    str(R.string.main_bt_contact_unset)
                 )
                 return
             }
@@ -1627,9 +1616,9 @@ class MainViewModel(private val application: Application) :
         // from sender..." on the receiver, "Connecting to receiver at ..." on the sender.
         if (connectionMode == ConnectionMode.Hotspot) {
             if (isHosting()) {
-                outputText("Listening on port $PORT for the other device...")
+                outputText(str(R.string.main_listening, PORT))
             } else {
-                outputText("Connecting to the other device at ${peerIP?.hostAddress}...")
+                outputText(str(R.string.main_connecting_other, peerIP?.hostAddress))
             }
         }
         withContext(Dispatchers.IO) {
@@ -1643,7 +1632,7 @@ class MainViewModel(private val application: Application) :
                 // receiver is TCP server, sender connects. the server socket was bound
                 // before discovery started, in findPeerOnSharedNetwork().
                 if (mode == Mode.Receiving) {
-                    outputText("Waiting for TCP connection from sender...")
+                    outputText(str(R.string.main_waiting_tcp))
                     // No timeout: the sender may not be started for a long time. Keep
                     // listening until it connects or the transfer is cancelled (the 1s
                     // soTimeout set at bind is just a poll so cancellation is noticed;
@@ -1653,7 +1642,7 @@ class MainViewModel(private val application: Application) :
                             client = server.accept()
                             break
                         } catch (e: SocketTimeoutException) {
-                            if (!isActive) throw CancellationException("Transfer cancelled.")
+                            if (!isActive) throw CancellationException(str(R.string.main_transfer_cancelled))
                         }
                     }
                     // the sender is connected: stop announcing
@@ -1662,16 +1651,16 @@ class MainViewModel(private val application: Application) :
                     discoveryJob?.cancel()
                     discoveryJob = null
                     peerIP = client.inetAddress as? Inet4Address
-                    outputText("TCP connection accepted")
+                    outputText(str(R.string.main_tcp_accepted))
                 } else {
-                    connectToPeerWithRetry("receiver")
-                    outputText("TCP connection established")
+                    connectToPeerWithRetry(str(R.string.main_the_receiver))
+                    outputText(str(R.string.main_tcp_established))
                 }
             } else if (isHosting()) {
                 server = ServerSocket(PORT)
                 client = server.accept()
             } else {
-                connectToPeerWithRetry("the other device")
+                connectToPeerWithRetry(str(R.string.main_the_other_device))
             }
             // The send loop writes an 8-byte chunk length and then the chunk body, so the
             // length reaches the wire as its own small segment. Nagle holds a sub-MSS
@@ -1681,7 +1670,7 @@ class MainViewModel(private val application: Application) :
             // 2026-07-25 at 38.8mbps where SMB moved the same file between the same two
             // machines at ~600mbps. Nothing here benefits from Nagle's coalescing.
             client.tcpNoDelay = true
-            outputText("Connected")
+            outputText(str(R.string.main_connected))
             // The RECEIVE buffer is deliberately not set; the SEND buffer deliberately is. They
             // look symmetrical and do entirely different jobs.
             //
@@ -1745,7 +1734,7 @@ class MainViewModel(private val application: Application) :
 
     fun getOutputStreamForFile(destinationDir: DocumentFile, filename: String): OutputStream {
         val newFile =
-            destinationDir.createFile("*/*", filename) ?: throw Exception("Could not create file URI")
+            destinationDir.createFile("*/*", filename) ?: throw Exception(str(R.string.main_err_create_file))
         // Record it so the collision loop sees it without re-querying. The name comes from
         // the provider, not from `filename`, because the provider may not honour the
         // requested display name exactly (it de-duplicates and can append an extension).
@@ -1763,7 +1752,7 @@ class MainViewModel(private val application: Application) :
             )
         }
         return getApplication<Application>().contentResolver.openOutputStream(newFile.uri)
-            ?: throw Exception("Could not open output stream to new file")
+            ?: throw Exception(str(R.string.main_err_open_file))
     }
 
     // used when we join a hotspot
@@ -1776,14 +1765,14 @@ class MainViewModel(private val application: Application) :
             // every connect fails immediately. Silently ignoring it made that indistinguishable
             // from the route simply not being ready yet (#130).
             if (!connectivityManager.bindProcessToNetwork(network)) {
-                outputText("Warning: couldn't route this app's traffic over the hotspot. If the transfer fails, start it again.")
+                outputText(str(R.string.main_route_warning))
             }
         }
 
         override fun onLost(network: Network) {
             super.onLost(network)
             connectivityManager.bindProcessToNetwork(null)
-            outputText("Disconnected from hotspot")
+            outputText(str(R.string.main_hotspot_disconnected))
             _transferFinished.postValue(true)
         }
 
@@ -1794,11 +1783,11 @@ class MainViewModel(private val application: Application) :
             // created seconds earlier, and the system picker gives up on one empty scan. That is
             // the "no device found, hit retry" everyone runs into, so do the retry ourselves.
             if (transferIsRunning && joinAttempts < MAX_JOIN_ATTEMPTS) {
-                outputText("Hotspot not found yet, looking again")
+                outputText(str(R.string.main_hotspot_looking))
                 joinHotspot()
                 return
             }
-            outputText("Failed to connect to hotspot")
+            outputText(str(R.string.main_hotspot_connect_failed))
             _transferFinished.postValue(true)
         }
 
@@ -1825,7 +1814,7 @@ class MainViewModel(private val application: Application) :
                     try {
                         startTransfer()
                     } catch (e: Exception) {
-                        outputText("Transfer error: ${e.message}\n")
+                        outputText(str(R.string.main_transfer_error, e.message) + "\n")
                     }
                     _transferFinished.postValue(true)
                 }

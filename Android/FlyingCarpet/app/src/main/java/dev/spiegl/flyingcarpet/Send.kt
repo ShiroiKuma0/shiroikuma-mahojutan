@@ -15,23 +15,23 @@ suspend fun TransferLane.sendFile(
     moreFiles: Boolean,
 ) {
     val start = System.currentTimeMillis()
-    outputText("File size: ${makeSizeReadable(file.length())}")
+    outputText(str(R.string.main_file_size, makeSizeReadable(file.length())))
     val wireName = sendFileDetails(file, filePath)
     if (peerIsFork) {
         // Fork-only (version-guarded in confirmVersion): the other device says what it has, and
         // the choice is made HERE, where the user who picked the files is. Upstream skips an
         // identical file silently and renames a differing one without asking.
         val sendAs = resolveConflictSending(file, wireName, moreFiles) ?: run {
-            outputText("Skipping this file: the other device already has it.")
+            outputText(str(R.string.main_skip_peer_has))
             return
         }
         if (sendAs != wireName) {
-            outputText("Sending it as \"$sendAs\".")
+            outputText(str(R.string.main_sending_as, sendAs))
         }
     } else {
         val needTransfer = checkForFileSending(file)
         if (!needTransfer) {
-            outputText("Recipient already has this file, skipping.")
+            outputText(str(R.string.main_recipient_has))
             return
         }
     }
@@ -56,7 +56,7 @@ suspend fun TransferLane.sendFile(
             fileStream.read(buffer)
         }
         if (bytesRead == -1) {
-            outputText("Hit EOF, shouldn't have.")
+            outputText(str(R.string.main_unexpected_eof))
             break
         }
 
@@ -100,12 +100,12 @@ suspend fun TransferLane.sendFile(
     // Data phase, not the whole call: the wait for a file-conflict answer is a human wait and does
     // not belong in a transfer time. Matches core/src/{sending,receiving}.rs.
     val seconds = (end - transferStart) / 1000.0
-    outputText("Sending took ${formatTime(seconds)}")
+    outputText(str(R.string.main_sending_took, formatTime(seconds)))
     val megabits = 8 * (file.length() / 1_000_000.0)
     val mbps = megabits / ((end - transferStart) / 1000.0)
     // MB/s first; see the matching line in core/src/receiving.rs.
     val mbytesPerSec = (file.length() / 1_000_000.0) / ((end - transferStart) / 1000.0)
-    outputText("Speed: %.2fMB/s (%.2fmbps)".format(mbytesPerSec, mbps))
+    outputText(str(R.string.main_speed, mbytesPerSec, mbps))
 
     // write double confirmation
     withContext(Dispatchers.IO) {
@@ -126,7 +126,7 @@ private fun TransferLane.sendChunk(chunk: ByteArray) {
 private fun TransferLane.sendFileDetails(file: DocumentFile, path: String): String {
     // send size of filename
     if (file.name == null) {
-        throw Exception("Could not get filename.")
+        throw Exception(str(R.string.main_err_no_filename))
     }
     val fullPath = path +
             if (path != "") { "/" } else { "" } +
@@ -172,19 +172,18 @@ private suspend fun TransferLane.resolveConflictSending(
         false
     }
     outputText(
-        "The other device already has \"$filePath\"" +
-                if (identical) " (identical)." else " (a different file)."
+        if (identical) str(R.string.main_peer_has_identical, filePath) else str(R.string.main_peer_has_different, filePath)
     )
     val choice = conflictRule?.let { rule ->
         // Already answered for the whole transfer: don't ask again, just say what is being done.
-        outputText("Applying \"${rule.label}\" to this one too.")
+        outputText(str(R.string.main_rule_this_too, rule.label))
         rule.apply(filePath)
     } ?: run {
         val answer = askAboutExistingFile(filePath, identical, moreFiles)
         if (answer.applyToAll) {
             val rule = ConflictRule.of(answer.choice)
             conflictRule = rule
-            outputText("Applying \"${rule.label}\" to every remaining file the other device already has.")
+            outputText(str(R.string.main_rule_all, rule.label))
             // Through the rule even for this first file: a rename that is to be repeated takes its
             // name from suggestRename(), not from a box the dialog never showed.
             rule.apply(filePath)

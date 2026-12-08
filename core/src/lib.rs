@@ -1,3 +1,8 @@
+// fork: the language of the messages the desktop app shows. First, so that trf! is in scope
+// in every module below.
+#[macro_use]
+pub mod i18n;
+
 #[cfg_attr(target_os = "linux", path = "linux/network.rs")]
 #[cfg_attr(target_os = "windows", path = "windows/network.rs")]
 pub mod network;
@@ -159,6 +164,15 @@ impl ConflictRule {
             ConflictRule::Rename => "rename",
         }
     }
+
+    // fork: the rule as the output box names it, in the chosen language.
+    pub fn shown_label(&self) -> &'static str {
+        match self {
+            ConflictRule::Skip => i18n::tr("skip", "飛ばす"),
+            ConflictRule::Overwrite => i18n::tr("overwrite", "上書きする"),
+            ConflictRule::Rename => i18n::tr("rename", "名前を変える"),
+        }
+    }
 }
 // Sanity bound on the peer-supplied file count (companion to the header bounds in
 // receiving.rs): no legitimate transfer approaches it, and a corrupt or hostile
@@ -256,7 +270,7 @@ impl TryFrom<&str> for Peer {
             "mac" => Ok(Peer::MacOS),
             "windows" => Ok(Peer::Windows),
             other => Err(FCError {
-                message: format!("Bad peer: {}", other),
+                message: trf!("Bad peer: {}", "相手の OS が不明です: {}", other),
             }),
         }
     }
@@ -330,7 +344,7 @@ impl Totals {
 
     // (percent, text) for the whole transfer, given how far into the current file we are.
     pub fn snapshot(&mut self, current_done: u64, current_size: u64) -> (u8, String) {
-        let files = format!("File {} of {}", self.file_index.max(1), self.num_files);
+        let files = trf!("File {} of {}", "ファイル {} / {}", self.file_index.max(1), self.num_files);
         match self.total_bytes {
             Some(total) if total > 0 => {
                 let done = (self.bytes_done + current_done).min(total);
@@ -358,7 +372,7 @@ impl Totals {
                 let done = self.bytes_done + current_done;
                 (
                     percent.min(100),
-                    format!("{}  ·  {} received", files, utils::make_size_readable(done)),
+                    trf!("{}  ·  {} received", "{}  ·  {} 受信済み", files, utils::make_size_readable(done)),
                 )
             }
         }
@@ -430,7 +444,7 @@ pub async fn start_transfer<T: UI>(
         let files = match file_list {
             Some(files) if !files.is_empty() => files,
             _ => {
-                ui.output("Error: send mode selected but no files were chosen.");
+                ui.output(i18n::tr("Error: send mode selected but no files were chosen.", "エラー: 送信が選ばれていますが、ファイルが選ばれていません。"));
                 return None;
             }
         };
@@ -439,12 +453,12 @@ pub async fn start_transfer<T: UI>(
         match receive_dir {
             Some(folder) => Mode::Receive(PathBuf::from(folder)),
             None => {
-                ui.output("Error: receive mode selected but no destination directory was chosen.");
+                ui.output(i18n::tr("Error: receive mode selected but no destination directory was chosen.", "エラー: 受信が選ばれていますが、保存先のディレクトリが選ばれていません。"));
                 return None;
             }
         }
     } else {
-        ui.output(&format!("Error: bad mode: {}", mode));
+        ui.output(&trf!("Error: bad mode: {}", "エラー: 不明なモードです: {}", mode));
         return None;
     };
 
@@ -491,7 +505,7 @@ pub async fn start_transfer<T: UI>(
                 }
             }
             Err(e) => {
-                ui.output(&format!("Could not establish Bluetooth connection: {}", e));
+                ui.output(&trf!("Could not establish Bluetooth connection: {}", "Bluetooth で接続できませんでした: {}", e));
                 println!("Could not establish Bluetooth connection: {}", e);
                 return None;
             }
@@ -501,7 +515,7 @@ pub async fn start_transfer<T: UI>(
     let password = match password {
         Some(p) => p,
         None => {
-            ui.output("Error: no password provided for transfer.");
+            ui.output(i18n::tr("Error: no password provided for transfer.", "エラー: 転送のパスワードが入力されていません。"));
             return None;
         }
     };
@@ -551,7 +565,7 @@ pub async fn start_transfer<T: UI>(
                     (resource, tcp, role)
                 }
                 Err(e) => {
-                    ui.output(&format!("Error in shared network mode: {}", e));
+                    ui.output(&trf!("Error in shared network mode: {}", "共有ネットワークでのエラー: {}", e));
                     return None;
                 }
             }
@@ -564,7 +578,7 @@ pub async fn start_transfer<T: UI>(
             ) {
                 Ok(p) => p,
                 Err(e) => {
-                    ui.output(&format!("Error parsing peer: {}", e));
+                    ui.output(&trf!("Error parsing peer: {}", "相手の OS を読み取れません: {}", e));
                     return None;
                 }
             };
@@ -598,7 +612,7 @@ pub async fn start_transfer<T: UI>(
                 {
                     Ok(p) => p,
                     Err(e) => {
-                        ui.output(&format!("Error connecting to peer: {}", e));
+                        ui.output(&trf!("Error connecting to peer: {}", "相手の端末に接続できません: {}", e));
                         return None;
                     }
                 };
@@ -609,7 +623,7 @@ pub async fn start_transfer<T: UI>(
             let stream = match start_tcp(&peer_resource, ui).await {
                 Ok(s) => s,
                 Err(e) => {
-                    ui.output(&format!("Error starting TCP connection: {}", e));
+                    ui.output(&trf!("Error starting TCP connection: {}", "TCP 接続を開始できません: {}", e));
                     return None;
                 }
             };
@@ -636,8 +650,9 @@ pub async fn start_transfer<T: UI>(
     // already large or one the peer is actively waiting on.
     if let Err(e) = tcp.set_nodelay(true) {
         // Not fatal: this costs throughput, not correctness.
-        ui.output(&format!(
+        ui.output(&trf!(
             "Couldn't disable Nagle on the TCP connection: {}",
+            "TCP 接続の Nagle を無効にできませんでした: {}",
             e
         ));
     }
@@ -662,7 +677,7 @@ pub async fn start_transfer<T: UI>(
         .with_retries(3);
     if let Err(e) = SockRef::from(&tcp).set_tcp_keepalive(&keepalive) {
         // Also not fatal: without it we are back to the old behaviour, not worse than it.
-        ui.output(&format!("Couldn't enable TCP keepalive: {}", e));
+        ui.output(&trf!("Couldn't enable TCP keepalive: {}", "TCP キープアライブを有効にできませんでした: {}", e));
     }
 
     // The confirm functions only need to know whether we joined the peer's network (guest
@@ -689,7 +704,7 @@ pub async fn start_transfer<T: UI>(
     let peer_is_fork = match confirm_version(is_wifi_client, &mut preamble).await {
         Ok(is_fork) => is_fork,
         Err(e) => {
-            ui.output(&format!("Error confirming version: {}", e));
+            ui.output(&trf!("Error confirming version: {}", "バージョンの確認でエラー: {}", e));
             let (tcp, _, _) = preamble.into_parts();
             return Some(TransferStream::Plain(tcp));
         }
@@ -702,7 +717,7 @@ pub async fn start_transfer<T: UI>(
     match confirm_mode(mode.clone(), is_wifi_client, &mut preamble, connection_mode).await {
         Ok(()) => (),
         Err(e) => {
-            ui.output(&format!("Error confirming mode: {}", e));
+            ui.output(&trf!("Error confirming mode: {}", "モードの確認でエラー: {}", e));
             let (tcp, _, _) = preamble.into_parts();
             return Some(TransferStream::Plain(tcp));
         }
@@ -747,10 +762,10 @@ pub async fn start_transfer<T: UI>(
         noise::Role::Initiator => noise::build_prologue(&sent, &received),
         noise::Role::Responder => noise::build_prologue(&received, &sent),
     };
-    ui.output("Establishing encrypted connection...");
+    ui.output(i18n::tr("Establishing encrypted connection...", "暗号化された接続を確立しています…"));
     let mut stream = match noise::handshake(tcp, noise_role, &psk, &prologue).await {
         Ok(enc) => {
-            ui.output("Encrypted connection established.");
+            ui.output(i18n::tr("Encrypted connection established.", "暗号化された接続を確立しました。"));
             TransferStream::Encrypted(Box::new(enc))
         }
         Err(e) => {
@@ -765,7 +780,7 @@ pub async fn start_transfer<T: UI>(
             match stream.write_u64(files.len() as u64).await {
                 Ok(()) => (),
                 Err(e) => {
-                    ui.output(&format!("Error writing number of files: {}", e));
+                    ui.output(&trf!("Error writing number of files: {}", "ファイル数を送れません: {}", e));
                     return Some(stream);
                 }
             }
@@ -783,8 +798,9 @@ pub async fn start_transfer<T: UI>(
             for (i, file) in files.iter().enumerate() {
                 totals.file_index = (i + 1) as u64;
                 ui.output("=========================");
-                ui.output(&format!(
+                ui.output(&trf!(
                     "Sending file {} of {}. Filename: {}",
+                    "ファイル {} / {} を送信中。ファイル名: {}",
                     i + 1,
                     files.len(),
                     file.name
@@ -804,7 +820,7 @@ pub async fn start_transfer<T: UI>(
                 {
                     Ok(_) => (),
                     Err(e) => {
-                        ui.output(&format!("Error sending file: {}", e));
+                        ui.output(&trf!("Error sending file: {}", "ファイルの送信でエラー: {}", e));
                         return Some(stream);
                     }
                 };
@@ -815,13 +831,14 @@ pub async fn start_transfer<T: UI>(
             let num_files = match stream.read_u64().await {
                 Ok(num) => num,
                 Err(e) => {
-                    ui.output(&format!("Error reading number of files: {}", e));
+                    ui.output(&trf!("Error reading number of files: {}", "ファイル数を読み取れません: {}", e));
                     return Some(stream);
                 }
             };
             if num_files > MAX_FILE_COUNT {
-                ui.output(&format!(
+                ui.output(&trf!(
                     "Error: file count {} from peer is out of range",
+                    "エラー: 相手から届いたファイル数 {} が範囲外です",
                     num_files
                 ));
                 return Some(stream);
@@ -832,7 +849,7 @@ pub async fn start_transfer<T: UI>(
             for i in 0..num_files {
                 totals.file_index = i + 1;
                 ui.output("=========================");
-                ui.output(&format!("Receiving file {} of {}.", i + 1, num_files,));
+                ui.output(&trf!("Receiving file {} of {}.", "ファイル {} / {} を受信中。", i + 1, num_files,));
                 let last_file = i == num_files - 1;
                 match receiving::receive_file(
                     &folder,
@@ -846,7 +863,7 @@ pub async fn start_transfer<T: UI>(
                 {
                     Ok(_) => (),
                     Err(e) => {
-                        ui.output(&format!("Error receiving file: {}", e));
+                        ui.output(&trf!("Error receiving file: {}", "ファイルの受信でエラー: {}", e));
                         return Some(stream);
                     }
                 }
@@ -855,7 +872,7 @@ pub async fn start_transfer<T: UI>(
     }
 
     ui.output("=========================");
-    ui.output("Transfer complete");
+    ui.output(i18n::tr("Transfer complete", "転送が完了しました"));
     Some(stream)
 }
 
@@ -869,7 +886,7 @@ pub async fn clean_up_transfer<T: UI>(
     match stream {
         Some(mut s) => {
             if s.shutdown().await.is_err() {
-                ui.output("Failed to shut down TCP stream.")
+                ui.output(i18n::tr("Failed to shut down TCP stream.", "TCP 接続を閉じられませんでした。"))
             };
         }
         None => (),
@@ -908,9 +925,9 @@ async fn start_tcp<T: UI>(peer_resource: &PeerResource, ui: &T) -> Result<TcpStr
             // linux or windows hotspot
             let addr = "0.0.0.0:3290".parse::<SocketAddr>()?;
             let listener = TcpListener::bind(&addr).await?;
-            ui.output("Waiting for connection...");
+            ui.output(i18n::tr("Waiting for connection...", "接続を待っています…"));
             let (_stream, _socket_addr) = listener.accept().await?;
-            ui.output("Connection accepted");
+            ui.output(i18n::tr("Connection accepted", "接続を受け入れました"));
             stream = _stream;
         }
     }
@@ -925,7 +942,7 @@ async fn start_shared_network_transfer<T: UI>(
 ) -> Result<(PeerResource, TcpStream), FCError> {
     // Check for network connection
     if !network::has_network_connection(interface)? {
-        fc_error("No network connection on selected interface")?;
+        fc_error(i18n::tr("No network connection on selected interface", "選んだインターフェースにネットワーク接続がありません"))?;
     }
 
     // Both roles need inbound traffic on port 3290: UDP for discovery announcements,
@@ -935,7 +952,7 @@ async fn start_shared_network_transfer<T: UI>(
     // Get local IP and prefix length
     let local_ip = network::get_local_ip(interface)?;
     let prefix_len = network::get_prefix_length(interface)?;
-    ui.output(&format!("Local IP: {}/{}", local_ip, prefix_len));
+    ui.output(&trf!("Local IP: {}/{}", "この端末の IP: {}/{}", local_ip, prefix_len));
 
     // Determine role for TCP connection
     let role = DiscoveryRole::from(mode);
@@ -946,7 +963,7 @@ async fn start_shared_network_transfer<T: UI>(
     let listener = if role == DiscoveryRole::Receiver {
         let addr = "0.0.0.0:3290".parse::<SocketAddr>()?;
         let listener = TcpListener::bind(&addr).await?;
-        ui.output("TCP listener ready on port 3290.");
+        ui.output(i18n::tr("TCP listener ready on port 3290.", "ポート 3290 で TCP の待ち受けを開始しました。"));
         Some(listener)
     } else {
         None
@@ -969,12 +986,12 @@ async fn start_shared_network_transfer<T: UI>(
                 result = discovery.discover_peer(ui) => {
                     // only returns on failure or cancellation
                     result?;
-                    fc_error("Discovery ended unexpectedly")?;
+                    fc_error(i18n::tr("Discovery ended unexpectedly", "相手の探索が予期せず終わりました"))?;
                     unreachable!()
                 }
                 accepted = listener.accept() => {
                     let (stream, addr) = accepted?;
-                    ui.output(&format!("TCP connection accepted from {}", addr));
+                    ui.output(&trf!("TCP connection accepted from {}", "{} からの TCP 接続を受け入れました", addr));
                     (addr.ip().to_string(), stream)
                 }
             }
@@ -983,7 +1000,7 @@ async fn start_shared_network_transfer<T: UI>(
             let peer_ip = discovery.discover_peer(ui).await?;
 
             // Sender connects to receiver
-            ui.output(&format!("Connecting to peer at {}:3290", peer_ip));
+            ui.output(&trf!("Connecting to peer at {}:3290", "相手の端末 {}:3290 に接続しています", peer_ip));
 
             // Retry for up to 30 seconds (matches the Apple implementation): the
             // receiver may still be finishing discovery when we start connecting.
@@ -997,13 +1014,14 @@ async fn start_shared_network_transfer<T: UI>(
                     }
                     Err(e) => {
                         if attempt < CONNECT_ATTEMPTS {
-                            ui.output(&format!(
+                            ui.output(&trf!(
                                 "Connection attempt {} failed, retrying...",
+                                "{} 回目の接続に失敗しました。再試行します…",
                                 attempt
                             ));
                             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                         } else {
-                            fc_error(&format!("Failed to connect to peer: {}", e))?;
+                            fc_error(&trf!("Failed to connect to peer: {}", "相手の端末に接続できませんでした: {}", e))?;
                         }
                     }
                 }
@@ -1013,8 +1031,17 @@ async fn start_shared_network_transfer<T: UI>(
         }
     };
 
-    ui.output("TCP connection established");
+    ui.output(i18n::tr("TCP connection established", "TCP 接続を確立しました"));
     Ok((PeerResource::WifiClient(peer_ip), stream))
+}
+
+// "Both ends selected send/receive", in the chosen language.
+fn both_selected(our_mode: u64) -> String {
+    if our_mode == 0 {
+        i18n::tr("Both ends of the transfer selected receive", "両方の端末で「受信」が選ばれています").to_string()
+    } else {
+        i18n::tr("Both ends of the transfer selected send", "両方の端末で「送信」が選ばれています").to_string()
+    }
 }
 
 // fork: pub(crate) so paired.rs can run the same preamble over its own connection.
@@ -1036,10 +1063,7 @@ pub(crate) async fn confirm_mode<S: AsyncRead + AsyncWrite + Unpin>(
             stream.write_u64(our_mode).await?;
             let peer_mode = stream.read_u64().await?;
             if peer_mode == our_mode {
-                let msg = format!(
-                    "Both ends of the transfer selected {}",
-                    if our_mode == 0 { "receive" } else { "send" }
-                );
+                let msg = both_selected(our_mode);
                 fc_error(&msg)?
             }
         }
@@ -1050,20 +1074,14 @@ pub(crate) async fn confirm_mode<S: AsyncRead + AsyncWrite + Unpin>(
                 stream.write_u64(our_mode).await?;
                 // wait to ensure host responds that mode selection was correct
                 if stream.read_u64().await? != 1 {
-                    let message = format!(
-                        "Both ends of the transfer selected {}",
-                        if our_mode == 0 { "receive" } else { "send" }
-                    );
+                    let message = both_selected(our_mode);
                     fc_error(&message)?
                 }
             } else {
                 // hosting: wait for guest to say what mode they selected, compare to our own, and report back
                 let peer_mode = stream.read_u64().await?;
                 if peer_mode == our_mode {
-                    let msg = format!(
-                        "Both ends of the transfer selected {}",
-                        if our_mode == 0 { "receive" } else { "send" }
-                    );
+                    let msg = both_selected(our_mode);
                     // write failure to guest
                     stream.write_u64(0).await?;
                     fc_error(&msg)?
@@ -1103,12 +1121,12 @@ pub(crate) async fn confirm_version<S: AsyncRead + AsyncWrite + Unpin>(
             stream.write_u64(1).await?; // report that versions are compatible
         } else {
             stream.write_u64(0).await?;
-            fc_error(&format!("The other device is running 白い熊 魔法絨毯 version {}, which is not compatible with this version ({}). Please update both devices to the latest version at https://github.com/ShiroiKuma0/shiroikuma-mahojutan.", peer_version, MAJOR_VERSION))?;
+            fc_error(&trf!("The other device is running 白い熊 魔法絨毯 version {}, which is not compatible with this version ({}). Please update both devices to the latest version at https://github.com/ShiroiKuma0/shiroikuma-mahojutan.", "相手の端末の 白い熊 魔法絨毯 はバージョン {} で、この端末のバージョン ({}) とは互換性がありません。両方の端末を https://github.com/ShiroiKuma0/shiroikuma-mahojutan の最新版に更新してください。", peer_version, MAJOR_VERSION))?;
         }
     } else if peer_version > WIRE_VERSION {
         // peer makes decision
         if stream.read_u64().await? == 0 {
-            fc_error(&format!("The other device is running 白い熊 魔法絨毯 version {}, which is not compatible with this version ({}). Please update both devices to the latest version at https://github.com/ShiroiKuma0/shiroikuma-mahojutan.", peer_version, MAJOR_VERSION))?;
+            fc_error(&trf!("The other device is running 白い熊 魔法絨毯 version {}, which is not compatible with this version ({}). Please update both devices to the latest version at https://github.com/ShiroiKuma0/shiroikuma-mahojutan.", "相手の端末の 白い熊 魔法絨毯 はバージョン {} で、この端末のバージョン ({}) とは互換性がありません。両方の端末を https://github.com/ShiroiKuma0/shiroikuma-mahojutan の最新版に更新してください。", peer_version, MAJOR_VERSION))?;
         }
     } // otherwise, versions match, implicitly compatible
     // A peer that announced a fork wire version understands the file-conflict exchange; a stock

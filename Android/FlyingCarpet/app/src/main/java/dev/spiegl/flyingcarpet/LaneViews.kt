@@ -90,7 +90,7 @@ object LaneViews {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             Icons.lead(this, Icons.Icon.DEVICE, IconRole.CONTACT, sizeDp = 16f)
         }
-        val cancel = ForkDialog.pill(activity, "Cancel") { lane.cancel() }.apply {
+        val cancel = ForkDialog.pill(activity, activity.getString(R.string.main_cancel)) { lane.cancel() }.apply {
             setTextColor(Theme.enabledList(Roles.color(activity, "lane.cancel.text")))
             background = Theme.pillBackground(
                 activity,
@@ -105,7 +105,7 @@ object LaneViews {
         }
         // Beside it, for a device that can answer one: how fast this is, and whether that is
         // what the Wi-Fi link gives (LinkDoctor.kt). Shown once the lane knows whom it is with.
-        val speed = ForkDialog.pill(activity, "Speed check  ›") { LinkDoctor.check(lane) }.apply {
+        val speed = ForkDialog.pill(activity, activity.getString(R.string.main_speed_check)) { LinkDoctor.check(lane) }.apply {
             setPadding(
                 ForkDialog.dp(activity, 14), ForkDialog.dp(activity, 4),
                 ForkDialog.dp(activity, 14), ForkDialog.dp(activity, 4),
@@ -149,7 +149,7 @@ object LaneViews {
         lane.totalProgressBarMut.observe(activity) { totalBar.progress = it }
         lane.progressTotalDetailsMut.observe(activity) {
             // one file needs no second row -- the two bars would say the same thing
-            val show = it.isNotEmpty() && !it.startsWith("File 1 of 1")
+            val show = it.isNotEmpty() && !isSingleFileTotal(it)
             totalDetails.text = it.replace("\n", "  ·  ")
             totalDetails.isVisible = show
             totalBar.isVisible = show

@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
             viewModel.fileStreams = mutableListOf()
             viewModel.filePaths = mutableListOf()
             if (uris.isEmpty()) {
-                viewModel.outputText("No files selected.")
+                viewModel.outputText(getString(R.string.main_no_files))
                 viewModel.cleanUpTransfer()
                 return@registerForActivityResult
             }
@@ -166,7 +166,7 @@ class MainActivity : AppCompatActivity() {
                 if (file != null) {
                     viewModel.files.add(file)
                 } else {
-                    viewModel.outputText("Could not open file")
+                    viewModel.outputText(getString(R.string.main_could_not_open_file))
                     viewModel.cleanUpTransfer()
                     return@registerForActivityResult
                 }
@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
                 if (stream != null) {
                     viewModel.fileStreams.add(stream)
                 } else {
-                    viewModel.outputText("Could not open file stream")
+                    viewModel.outputText(getString(R.string.main_could_not_open_stream))
                     viewModel.cleanUpTransfer()
                     return@registerForActivityResult
                 }
@@ -227,32 +227,23 @@ class MainActivity : AppCompatActivity() {
         // does not it is the difference between a mystery and a one-line answer.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (!locationServicesOn()) {
-                viewModel.outputText(
-                    "Location is off — this version of Android does not need it for Bluetooth " +
-                            "scanning, so that is fine. If the other device is never found, turn " +
-                            "Location on and try again."
-                )
+                viewModel.outputText(getString(R.string.main_location_off_ok))
             }
             return true
         }
         if (locationServicesOn()) {
             return true
         }
-        viewModel.outputText(
-            "Location is switched off. Android returns no Bluetooth scan results at all while it is, " +
-                    "so the other device can never be found — even though every permission is granted."
-        )
+        viewModel.outputText(getString(R.string.main_location_off_log))
         // ForkDialog, not AlertDialog: the fork's own black/yellow chrome, like every other dialog
         // in the app. A stock Material dialog here would be the one white box in the whole UI.
         ForkDialog.info(
             this,
-            "Location is off",
-            "Android only returns Bluetooth scan results when Location is on, so 白い熊 魔法絨毯 " +
-                    "cannot find the sending device until you turn it on.\n\n" +
-                    "Turn Location on, then start receiving again.",
+            getString(R.string.main_location_off_title),
+            getString(R.string.main_location_off_body),
             listOf(
-                "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-                "Open settings" to { d: android.app.Dialog ->
+                getString(R.string.main_cancel) to { d: android.app.Dialog -> d.dismiss() },
+                getString(R.string.main_open_settings) to { d: android.app.Dialog ->
                     d.dismiss()
                     startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                 },
@@ -285,17 +276,11 @@ class MainActivity : AppCompatActivity() {
         // wait reads as a hang -- so name the action to take over there, and say plainly that we
         // are waiting for it. Mirrored in the desktop app's main.js, after its own selection block.
         if (viewModel.mode == Mode.Sending) {
-            viewModel.outputText(
-                "\nFiles selected. Now on the OTHER device: choose Receive and pick the " +
-                        "destination directory."
-            )
+            viewModel.outputText("\n" + getString(R.string.main_files_selected))
         } else {
-            viewModel.outputText(
-                "\nDestination directory selected. Now on the OTHER device: choose Send and pick " +
-                        "the files to send."
-            )
+            viewModel.outputText("\n" + getString(R.string.main_dest_selected))
         }
-        viewModel.outputText("This device will wait until the other device is ready.")
+        viewModel.outputText(getString(R.string.main_will_wait))
 
         if (viewModel.bluetooth.active) {
             if (viewModel.bluetooth.bluetoothGattServer.getService(SERVICE_UUID) == null) {
@@ -348,7 +333,7 @@ class MainActivity : AppCompatActivity() {
         // Consume it either way, so a rotation or a return to the app does not re-fire the share.
         intent.action = null
         if (uris.isEmpty()) {
-            viewModel.outputText("Nothing shared: no files in that share.")
+            viewModel.outputText(getString(R.string.main_nothing_shared))
             return false
         }
 
@@ -367,37 +352,30 @@ class MainActivity : AppCompatActivity() {
                 val contents = expandSharedDirectory(applicationContext, uri)
                 if (contents == null) {
                     viewModel.outputText(
-                        "Could not read $name, ignoring it." +
-                                if (!hasAllFilesAccess()) {
-                                    " Give this app All-Files-Access in Android's settings, or" +
-                                            " send the directory with \"Directory to send\"."
-                                } else {
-                                    " Only a directory on this device's own storage can be sent;" +
-                                            " one held by a cloud app cannot."
-                                }
+                        if (!hasAllFilesAccess()) getString(R.string.main_share_unreadable_access, name) else getString(R.string.main_share_unreadable_cloud, name)
                     )
                     continue
                 }
                 if (contents.isEmpty()) {
-                    viewModel.outputText("$name is empty, ignoring it.")
+                    viewModel.outputText(getString(R.string.main_share_empty, name))
                     continue
                 }
                 folderNames.add(name)
                 for ((file, path) in contents) {
                     if (!addSharedFile(file, file.uri, path)) {
-                        viewModel.outputText("Could not open \"${file.name}\" in $name, ignoring it.")
+                        viewModel.outputText(getString(R.string.main_share_file_unopenable, file.name, name))
                     }
                 }
                 continue
             }
             val file = DocumentFile.fromSingleUri(applicationContext, uri)
             if (file == null || !addSharedFile(file, uri, "")) {
-                viewModel.outputText("Could not open a shared file, ignoring it.")
+                viewModel.outputText(getString(R.string.main_shared_file_unopenable))
                 continue
             }
         }
         if (viewModel.files.isEmpty()) {
-            viewModel.outputText("Could not open any of the shared files.")
+            viewModel.outputText(getString(R.string.main_no_shared_openable))
             return false
         }
 
@@ -406,12 +384,12 @@ class MainActivity : AppCompatActivity() {
         sharedSelectionPending = true
         val count = viewModel.files.size
         val from = when (folderNames.size) {
-            0 -> "another app"
+            0 -> getString(R.string.main_another_app)
             1 -> folderNames[0]
-            else -> "${folderNames.size} directories"
+            else -> getString(R.string.main_n_directories, folderNames.size)
         }
         viewModel.outputText(
-            "Sharing $count file${if (count == 1) "" else "s"} from $from."
+            resources.getQuantityString(R.plurals.main_sharing_from, count, count, from)
         )
         return true
     }
@@ -443,7 +421,7 @@ class MainActivity : AppCompatActivity() {
                 null
             } ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
         }
-        return name?.takeIf { it.isNotBlank() }?.let { "\"$it\"" } ?: "the shared directory"
+        return name?.takeIf { it.isNotBlank() }?.let { getString(R.string.main_quoted, it) } ?: getString(R.string.main_the_shared_dir)
     }
 
     // The share sheet hands us files; it does not hand us a decision. This used to call
@@ -462,9 +440,7 @@ class MainActivity : AppCompatActivity() {
             if (!checkForBluetoothPermissions()) {
                 // Permissions are still being asked for, and a sheet put up now would be
                 // fighting the permission dialog. The files stay selected either way.
-                viewModel.outputText(
-                    "Grant the permissions, then press the send button to choose where these go."
-                )
+                viewModel.outputText(getString(R.string.main_grant_then_send))
                 return@post
             }
             showSendSheet()
@@ -483,7 +459,7 @@ class MainActivity : AppCompatActivity() {
         SendSheet.show(
             activity = this,
             controller = pairedController,
-            fileNames = viewModel.files.map { it.name ?: "(unnamed)" },
+            fileNames = viewModel.files.map { it.name ?: getString(R.string.main_unnamed) },
             totalBytes = viewModel.files.sumOf { it.length() },
             onSendTo = { peer, overHotspot ->
                 sharedSelectionPending = false
@@ -585,7 +561,7 @@ class MainActivity : AppCompatActivity() {
                 // the sender two feet away was advertising perfectly well.
                 beginTransferWithSelection()
             } ?: run {
-                viewModel.outputText("No directory selected.")
+                viewModel.outputText(getString(R.string.main_no_directory))
                 viewModel.cleanUpTransfer()
                 return@registerForActivityResult
             }
@@ -603,7 +579,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.fileStreams = mutableListOf()
         viewModel.filePaths = mutableListOf()
         val dir = DocumentFile.fromTreeUri(applicationContext, uri) ?: run {
-            viewModel.outputText("Could not get DocumentFile from selected directory.")
+            viewModel.outputText(getString(R.string.main_dir_unopenable))
             viewModel.cleanUpTransfer()
             return false
         }
@@ -619,13 +595,13 @@ class MainActivity : AppCompatActivity() {
             if (stream != null) {
                 viewModel.fileStreams.add(stream)
             } else {
-                viewModel.outputText("Could not open file stream")
+                viewModel.outputText(getString(R.string.main_could_not_open_stream))
                 viewModel.cleanUpTransfer()
                 return false
             }
         }
         if (viewModel.files.isEmpty()) {
-            viewModel.outputText("That directory is empty.")
+            viewModel.outputText(getString(R.string.main_dir_empty))
             viewModel.cleanUpTransfer()
             return false
         }
@@ -637,7 +613,7 @@ class MainActivity : AppCompatActivity() {
         return registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
             if (isGranted) {
                 // Permission is granted. Continue the action or workflow in your app.
-                viewModel.outputText("Permission granted.")
+                viewModel.outputText(getString(R.string.main_permission_granted))
                 // Fork: resume whichever path asked. Restarting Wi-Fi Direct after the
                 // *fallback* asked would only be refused again for whatever sent us to the
                 // fallback to begin with, and the transfer would go round the same loop.
@@ -649,16 +625,12 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 val permission = if (Build.VERSION.SDK_INT < 33) {
-                    "fine location"
+                    getString(R.string.main_perm_fine_location)
                 } else {
-                    "nearby device"
+                    getString(R.string.main_perm_nearby)
                 }
                 viewModel.awaitingLocationForFallback = false
-                viewModel.outputText(
-                    "The Android WifiManager requires $permission permission to start hotspot. "
-                            + "This data is not collected. "
-                            + "Start transfer again if you would like to grant permission."
-                )
+                viewModel.outputText(getString(R.string.main_hotspot_perm_needed, permission))
                 viewModel.cleanUpTransfer()
             }
         }
@@ -716,7 +688,7 @@ class MainActivity : AppCompatActivity() {
                 // Granted at launch is the normal path and needs no announcement; only a
                 // grant raised from the start button interrupted something worth resuming.
                 if (localNetworkPromptedFromStart) {
-                    viewModel.outputText("Local network permission granted. Start the transfer again.")
+                    viewModel.outputText(getString(R.string.main_localnet_granted))
                 } else {
                     Log.i("Flying Carpet", "Local network permission granted at launch")
                 }
@@ -724,12 +696,7 @@ class MainActivity : AppCompatActivity() {
                 // Worth spelling out: a denial does not produce an error, it produces a TCP
                 // connect that times out a minute or two later (#137), so without this the
                 // user has no way to connect the symptom to the cause.
-                viewModel.outputText(
-                    "Android 17 and later require local network permission to reach the other device. "
-                            + "Without it a transfer will time out instead of failing immediately. "
-                            + "Start the transfer again to be asked, or grant it under "
-                            + "Settings > Apps > Flying Carpet > Permissions > Nearby devices."
-                )
+                viewModel.outputText(getString(R.string.main_localnet_needed))
             }
         }
     }
@@ -743,19 +710,18 @@ class MainActivity : AppCompatActivity() {
         return registerForActivityResult(ScanContract()) { result ->
             val contents = result.contents
             if (contents == null) {
-                viewModel.outputText("Pairing cancelled.")
+                viewModel.outputText(getString(R.string.main_pairing_cancelled))
                 return@registerForActivityResult
             }
             val parsed = parsePairUri(contents)
             if (parsed == null) {
                 ForkDialog.alert(
                     this,
-                    "That is not a pairing code",
+                    getString(R.string.main_not_pair_code),
                     if (isOldPairUri(contents)) {
-                        "That code is from an older version of this app. Update the app on " +
-                            "the other device and show the code again."
+                        getString(R.string.main_old_pair_code)
                     } else {
-                        "Scan the code shown by Devices \u2192 Pair on the other device."
+                        getString(R.string.main_scan_pair_hint)
                     },
                 )
                 return@registerForActivityResult
@@ -773,15 +739,13 @@ class MainActivity : AppCompatActivity() {
      */
     fun pairFromCode(code: PairCode) {
         if (code.deviceIdText == pairedController.pairing.deviceId) {
-            ForkDialog.alert(this, "That is this phone's own code", "Show it on the other device instead.")
+            ForkDialog.alert(this, getString(R.string.main_own_code), getString(R.string.main_own_code_body))
             return
         }
         pairedController.pairing.addPeerFromCode(code)
         // The listener must know the new key before the other side answers.
         if (!PresenceService.running) pairedController.start()
-        viewModel.outputText(
-            "Paired with " + (code.name ?: "the other device") + ". Looking for it..."
-        )
+        viewModel.outputText(getString(R.string.main_paired_with, code.name ?: getString(R.string.main_the_other_device)))
         lifecycleScope.launch {
             pairedController.scan()
             refreshDevicePills()
@@ -809,7 +773,7 @@ class MainActivity : AppCompatActivity() {
                 Log.i("Paired", "Could not persist the directory grant: $e")
             }
             pairedController.pairing.setReceiveDir(peer.deviceId, uri.toString())
-            viewModel.outputText("Files from ${peer.displayName} will land in ${uri.lastPathSegment}.")
+            viewModel.outputText(getString(R.string.main_files_land_in, peer.displayName, uri.lastPathSegment))
             openDevicesSheet()
         }
 
@@ -817,7 +781,7 @@ class MainActivity : AppCompatActivity() {
     fun scanPairingCode() {
         val options = ScanOptions()
         options.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-        options.setPrompt("Scan the pairing code on the other device")
+        options.setPrompt(getString(R.string.main_scan_pair_prompt))
         options.setBeepEnabled(false)
         pairingScanLauncher.launch(options)
     }
@@ -831,9 +795,8 @@ class MainActivity : AppCompatActivity() {
         val sheet = DevicesSheet.show(
             this,
             pairedController,
-            "Devices",
-            "Tap a device to send it files over this network. Hold one for the hotspot route, "
-                + "which needs no network at all.",
+            getString(R.string.main_devices),
+            getString(R.string.main_devices_hint),
             onSend = { peer ->
                 filePickerForPeer = peer
                 filePicker.launch(arrayOf("*/*"))
@@ -886,7 +849,7 @@ class MainActivity : AppCompatActivity() {
                         // The Wi-Fi mark says which route this pill takes.
                         ForkDialog.icon(it, R.drawable.ic_wifi)
                     },
-                    folderHalf("Send a directory to $name over this network") {
+                    folderHalf(getString(R.string.main_dir_over_network, name)) {
                         pickForPeer(peer, folder = true)
                     },
                     column, rows, peer,
@@ -901,7 +864,7 @@ class MainActivity : AppCompatActivity() {
                         // Wi-Fi one above it (it was a text glyph in the label's yellow).
                         ForkDialog.icon(it, Icons.Icon.BOLT, IconRole.CONNECT)
                     },
-                    folderHalf("Send a directory to $name over a hotspot") {
+                    folderHalf(getString(R.string.main_dir_over_hotspot, name)) {
                         pairedOverHotspot(peer, sending = true, folder = true)
                     },
                     column, rows, peer,
@@ -1095,9 +1058,7 @@ class MainActivity : AppCompatActivity() {
         }
         val dir = lastReceiveDir()
         if (dir == null) {
-            viewModel.outputText(
-                "Pick a directory to receive into first — press Receive and choose one, then try again."
-            )
+            viewModel.outputText(getString(R.string.main_pick_receive_dir))
             return
         }
         toggleUI(false)
@@ -1107,7 +1068,7 @@ class MainActivity : AppCompatActivity() {
     private fun getBarcodeLauncher(): ActivityResultLauncher<ScanOptions> {
         return registerForActivityResult(ScanContract()) { result ->
             if (result.contents == null) {
-                viewModel.outputText("Scan cancelled, exiting transfer.")
+                viewModel.outputText(getString(R.string.main_scan_cancelled))
                 viewModel.cleanUpTransfer()
             } else if (viewModel.connectionMode == ConnectionMode.SharedNetwork) {
                 // shared network QR codes contain just the password, but accept
@@ -1132,6 +1093,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The chosen app language back in force first: EMUI drops the per-app language after
+        // a sideloaded update.
+        AppLanguage.reassert(this)
         super.onCreate(savedInstanceState)
         // Android 15 forces edge-to-edge when targeting SDK 35+: the system bars go
         // transparent and the window draws behind them. enable it on every version for a
@@ -1171,7 +1135,7 @@ class MainActivity : AppCompatActivity() {
                 startScannerPreview()
             } else {
                 scannerHint?.text =
-                    "Camera permission was declined, so type the password shown on the other device."
+                    getString(R.string.main_camera_declined)
             }
         }
         viewModel.barcodeLauncher = getBarcodeLauncher()
@@ -1197,10 +1161,8 @@ class MainActivity : AppCompatActivity() {
                     refreshReachableSwitch()
                     ForkDialog.alert(
                         this,
-                        "Cannot stay reachable",
-                        "Android only lets an app keep running in the background while " +
-                            "it shows a notification, and notifications were declined. " +
-                            "Allow them for this app in Settings, then try again.",
+                        getString(R.string.main_cannot_reachable),
+                        getString(R.string.main_cannot_reachable_body),
                     )
                 }
             }
@@ -1259,7 +1221,7 @@ class MainActivity : AppCompatActivity() {
         totalProgressBar = findViewById(id.totalProgressBar)
         viewModel.progressTotalDetails.observe(this) { details ->
             // one file needs no second row -- the two bars would say the same thing
-            val show = details.isNotEmpty() && !details.startsWith("File 1 of 1")
+            val show = details.isNotEmpty() && !isSingleFileTotal(details)
             progressTotalDetails.text = details
             progressTotalDetails.isVisible = show
             totalProgressBar.isVisible = show
@@ -1332,7 +1294,7 @@ class MainActivity : AppCompatActivity() {
             // Said here rather than in cleanUpTransfer(), which every finished transfer runs
             // through, successful ones included. Without it the log simply stopped mid-sentence
             // and nothing distinguished a cancelled transfer from one that had died.
-            viewModel.outputText("Transfer cancelled.")
+            viewModel.outputText(getString(R.string.main_transfer_cancelled))
             viewModel.cleanUpTransfer()
         }
 
@@ -1473,11 +1435,11 @@ class MainActivity : AppCompatActivity() {
             refreshReachableSwitch()
             ForkDialog.info(
                 this,
-                "Nothing to be reachable for",
-                "Pair this phone with another device first; there is no one to receive from yet.",
+                getString(R.string.main_nothing_reachable),
+                getString(R.string.main_nothing_reachable_body),
                 listOf(
-                    "Cancel" to { d: android.app.Dialog -> d.dismiss() },
-                    "Pair…" to { d: android.app.Dialog -> d.dismiss(); openDevicesSheet() },
+                    getString(R.string.main_cancel) to { d: android.app.Dialog -> d.dismiss() },
+                    getString(R.string.main_pair_ellipsis) to { d: android.app.Dialog -> d.dismiss(); openDevicesSheet() },
                 ),
                 cancelable = true,
             )
@@ -1598,7 +1560,7 @@ class MainActivity : AppCompatActivity() {
             id.sendButton -> Mode.Sending
             id.receiveButton -> Mode.Receiving
             else -> {
-                viewModel.outputText("Must select whether this device is sending or receiving.")
+                viewModel.outputText(getString(R.string.main_must_select_mode))
                 viewModel.cleanUpTransfer()
                 return
             }
@@ -1615,7 +1577,7 @@ class MainActivity : AppCompatActivity() {
                 id.macButton -> Peer.macOS
                 id.windowsButton -> Peer.Windows
                 else -> {
-                    viewModel.outputText("Must select operating system of other device.")
+                    viewModel.outputText(getString(R.string.main_must_select_os))
                     viewModel.cleanUpTransfer()
                     return
                 }
@@ -1709,14 +1671,13 @@ class MainActivity : AppCompatActivity() {
         // Named when it is known: with several transfers running, "the other device" is no
         // longer one device.
         box.addView(
-            ForkDialog.heading(this, "${who.ifEmpty { "The other device" }} already has this file")
+            ForkDialog.heading(this, if (who.isEmpty()) getString(R.string.main_other_has_file) else getString(R.string.main_who_has_file, who))
         )
         box.addView(ForkDialog.spacer(this, 10))
         box.addView(
             TextView(this).apply {
-                text = "\u201c$name\u201d is already there" +
-                        if (identical) ", and it is identical to the one being sent."
-                        else ", with different contents."
+                text = if (identical) getString(R.string.main_already_identical, name)
+                        else getString(R.string.main_already_different, name)
                 setTextColor(ForkDialog.accent(this@MainActivity))
                 textSize = 15f
             }
@@ -1736,12 +1697,12 @@ class MainActivity : AppCompatActivity() {
         // Offered only while files remain: on the last one it would be a control that does nothing.
         // Said only when it is ticked, because it only matters then -- a repeated rename has no box
         // to type in, so it becomes "keep both" with an automatic name.
-        val hint = ForkDialog.note(this, "Rename will add \u201c (copy)\u201d to each name.").apply {
+        val hint = ForkDialog.note(this, getString(R.string.main_rename_note)).apply {
             visibility = View.GONE
             setPadding(ForkDialog.dp(this@MainActivity, 34), 0, 0, 0)
         }
         val applyToAll = if (moreFiles) {
-            ForkDialog.checkbox(this, "Apply to every remaining file").also {
+            ForkDialog.checkbox(this, getString(R.string.main_apply_all)).also {
                 it.setOnCheckedChangeListener { _, checked ->
                     hint.visibility = if (checked) View.VISIBLE else View.GONE
                     // A rename that stands for every file names them itself, so there is nothing
@@ -1779,10 +1740,10 @@ class MainActivity : AppCompatActivity() {
                 ).apply { marginEnd = ForkDialog.dp(this@MainActivity, 10) }
             }
         }
-        row.addView(gap(ForkDialog.pill(this, "Skip") { finish(FileConflictChoice.Skip) }))
+        row.addView(gap(ForkDialog.pill(this, getString(R.string.main_skip)) { finish(FileConflictChoice.Skip) }))
         // First tap reveals the name field, second tap sends it -- one dialog, no second window.
         // Under "apply to all" there is no field: the name is derived per file, so one tap is all.
-        val renameButton = ForkDialog.pill(this, "Rename") {}
+        val renameButton = ForkDialog.pill(this, getString(R.string.main_rename)) {}
         renameButton.setOnClickListener {
             if (applyToAll?.isChecked == true) {
                 finish(FileConflictChoice.Rename(""))
@@ -1796,7 +1757,7 @@ class MainActivity : AppCompatActivity() {
         row.addView(gap(renameButton))
         // Destructive: it replaces the file on the other device, so it wears the delete red.
         row.addView(
-            ForkDialog.pill(this, "Overwrite", destructive = true) { finish(FileConflictChoice.Overwrite) }
+            ForkDialog.pill(this, getString(R.string.main_overwrite), destructive = true) { finish(FileConflictChoice.Overwrite) }
         )
         box.addView(row)
 
@@ -1814,7 +1775,7 @@ class MainActivity : AppCompatActivity() {
     private fun promptForPassword() {
         val accent = ForkDialog.accent(this)
         val box = ForkDialog.box(this)
-        box.addView(ForkDialog.heading(this, "Password"))
+        box.addView(ForkDialog.heading(this, getString(R.string.main_password_title)))
         box.addView(ForkDialog.spacer(this, 12))
 
         val preview = DecoratedBarcodeView(this).apply {
@@ -1830,13 +1791,13 @@ class MainActivity : AppCompatActivity() {
 
         val hintLabel = ForkDialog.label(
             this,
-            "Point the camera at the QR code on the other device, or type the password below.",
+            getString(R.string.main_point_camera),
         )
         box.addView(hintLabel)
         box.addView(ForkDialog.spacer(this, 6))
 
         val input = EditText(this).apply {
-            hint = "Password"
+            hint = getString(R.string.main_password_title)
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setTextColor(accent)
@@ -1861,7 +1822,7 @@ class MainActivity : AppCompatActivity() {
         }
         val accept = { entered: String ->
             if (entered.length < 10) {
-                viewModel.outputText("Password must be at least 10 characters. Please start the transfer again.")
+                viewModel.outputText(getString(R.string.main_password_short))
                 close()
                 viewModel.cleanUpTransfer()
             } else {
@@ -1889,9 +1850,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, ForkDialog.dp(this@MainActivity, 16), 0, 0)
         }
         row.addView(
-            ForkDialog.pill(this, "Cancel") {
+            ForkDialog.pill(this, getString(R.string.main_cancel)) {
                 close()
-                viewModel.outputText("Transfer cancelled.")
+                viewModel.outputText(getString(R.string.main_transfer_cancelled))
                 viewModel.cleanUpTransfer()
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(
@@ -1899,7 +1860,7 @@ class MainActivity : AppCompatActivity() {
                 ).apply { marginEnd = ForkDialog.dp(this@MainActivity, 10) }
             },
         )
-        row.addView(ForkDialog.pill(this, "OK", main = true) { accept(input.text.toString().trim()) })
+        row.addView(ForkDialog.pill(this, getString(R.string.main_ok), main = true) { accept(input.text.toString().trim()) })
         box.addView(row)
 
         dialog.show()
@@ -1945,8 +1906,7 @@ class MainActivity : AppCompatActivity() {
     private fun lanesBlockSingleSlot(): Boolean {
         if (!TransferLanes.anyActive) return false
         viewModel.outputText(
-            "Transfers to paired devices are running or queued, and this kind of transfer " +
-                "needs the Wi-Fi to itself. Wait for them to finish, or cancel them."
+            getString(R.string.main_lanes_block)
         )
         return true
     }
@@ -1981,8 +1941,8 @@ class MainActivity : AppCompatActivity() {
         } else { // peer is macOS, because if windows or linux we wouldn't be hosting
             ForkDialog.alert(
                 this,
-                "Enter these on the Mac",
-                "Start the transfer on macOS and enter these when prompted:\n\nSSID: $ssid\nPassword: $password",
+                getString(R.string.main_mac_title),
+                getString(R.string.main_mac_body, ssid, password),
             )
         }
     }
@@ -2217,11 +2177,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (allPermissionsGranted) {
-                viewModel.outputText("Bluetooth permissions granted")
+                viewModel.outputText(getString(R.string.main_bt_granted))
                 initializeBluetooth()
             } else {
                 // leave the switch enabled: tapping it re-requests permissions (#101)
-                viewModel.outputText("Bluetooth permissions denied. Tap the Bluetooth switch to grant them (or grant them in system Settings), or continue without Bluetooth.")
+                viewModel.outputText(getString(R.string.main_bt_denied))
                 Log.e("Bluetooth", "To use Flying Carpet, either grant Bluetooth permissions to the app, or turn off the Use Bluetooth switch.")
                 setBluetoothSwitchChecked(false)
             }
@@ -2267,7 +2227,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (initializeBluetooth()) {
-            viewModel.outputText("Bluetooth initialized")
+            viewModel.outputText(getString(R.string.main_bt_initialized))
         } else if (bluetoothPermissionsMissing) {
             // a permission request is in flight; its callback re-runs
             // initializeBluetooth() if granted. keep the switch enabled so the user
@@ -2278,9 +2238,9 @@ class MainActivity : AppCompatActivity() {
             // reads as a hardware verdict, so name which one it is.
             val adapter = viewModel.bluetooth.bluetoothManager.adapter
             if (adapter != null && !adapter.isEnabled) {
-                viewModel.outputText("Bluetooth is turned off. Turn it on and restart Flying Carpet to use it.")
+                viewModel.outputText(getString(R.string.main_bt_off))
             } else {
-                viewModel.outputText("Device can't use Bluetooth")
+                viewModel.outputText(getString(R.string.main_bt_unusable))
             }
             setBluetoothSwitchChecked(false)
             setBluetoothSwitchEnabled(false)
