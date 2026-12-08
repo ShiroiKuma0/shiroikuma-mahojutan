@@ -6,3 +6,6 @@ Release
 UserInterfaceState.xcuserstate
 Build
 Flying Carpet/src-tauri/gen
+
+# fork: Claude Code permissions are kept per machine, never tracked
+.claude/settings.json
