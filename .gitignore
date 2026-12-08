@@ -8,6 +8,6 @@ Build
 Flying Carpet/src-tauri/gen
 
 # fork: Claude Code permissions are kept per machine, never tracked
-.claude/settings.json
+.claude/settings.local.json
 # fork: work files kept with the project, never tracked
 .scratch/
