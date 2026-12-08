@@ -22,13 +22,30 @@
     <div class="verticalContainer" id="mainContainer" style="height: 100%;">
 
       <!-- top bar -->
-      <div class="horizontalContainer" style="flex-grow: 0; margin: 10px;">
-        <div>
-          <h1 id="programTitle" style="font-size: 40px; margin-bottom: 0px; padding-bottom: 0px;"><b>白い熊 魔法絨毯</b></h1>
-          <small id="versionLabel" style="margin-top: 0px; padding-top: 0px;">Version 10</small>
-          <button type="button" class="fork-pill fork-small" style="float: right;" id="aboutButton">About</button>
+      <!-- fork: the left column carries the title, then the paired devices and the Bluetooth
+           switch, beside the logo column instead of below it. The logo column is ~206px tall and
+           the title ~70px, so the two rows used to leave a ~136px hole here and then take
+           ~130px more underneath — room the log box had to give up (白い熊, 2026-12-07). -->
+      <div class="horizontalContainer" id="topBar" style="flex-grow: 0; margin: 10px;">
+        <div class="verticalContainer" id="topBarLeft">
+          <div id="titleBlock">
+            <h1 id="programTitle" style="font-size: 40px; margin-bottom: 0px; padding-bottom: 0px;"><b>白い熊 魔法絨毯</b></h1>
+            <small id="versionLabel" style="margin-top: 0px; padding-top: 0px;">Version 10</small>
+            <button type="button" class="fork-pill fork-small" style="float: right;" id="aboutButton">About</button>
+          </div>
+          <!-- fork: the paired devices, one click each — the desktop end of the Android main page's
+               strip. A column per device: the top pill sends over this network, the bottom one
+               over a hotspot. Filled by devices.js; hidden until something is paired. -->
+          <div id="devicePills" hidden></div>
+          <div class="horizontalContainer" id="bluetoothRow" style="flex-grow: 0;">
+            <!-- fork: the theme's switch — an outlined pill with a dot, drawn in customize.css -->
+            <div class="fork-switch-row">
+              <input class="fork-switch" type="checkbox" role="switch" id="bluetoothSwitch" onchange="bluetoothChange()">
+              <label for="bluetoothSwitch">Use Bluetooth</label>
+            </div>
+          </div>
         </div>
-        <div class="verticalContainer" style="align-items: flex-end;">
+        <div class="verticalContainer" style="align-items: flex-end; flex: 0 0 auto;">
           <div id="qrcode" style="width: 150px; height: 150px;">
             <img src="assets/icon1024.png" data-logo style="width: 150px; height: 150px;">
           </div>
@@ -37,17 +54,6 @@
                because it is not a third connection mode — it is a different way in, one
                that skips the mode, the password and arming the other device entirely. -->
           <button type="button" class="fork-pill fork-small" id="devicesButton" onclick="window.forkDevices.openDevicesPanel()">Devices ＋</button>
-        </div>
-      </div>
-      <!-- fork: the paired devices, one click each — the desktop end of the Android main page's
-           strip. A column per device: the top pill sends over this network, the bottom one
-           over a hotspot. Filled by devices.js; hidden until something is paired. -->
-      <div id="devicePills" hidden></div>
-      <div class="horizontalContainer" id="bluetoothRow" style="flex-grow: 0; margin: 10px;">
-        <!-- fork: the theme's switch — an outlined pill with a dot, drawn in customize.css -->
-        <div class="fork-switch-row" style="margin: 10px;">
-          <input class="fork-switch" type="checkbox" role="switch" id="bluetoothSwitch" onchange="bluetoothChange()">
-          <label for="bluetoothSwitch">Use Bluetooth</label>
         </div>
       </div>
       <!-- fork: what the switch above means for this transfer — who shows the QR code and password,

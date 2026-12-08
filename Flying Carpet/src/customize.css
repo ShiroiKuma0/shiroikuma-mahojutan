@@ -378,11 +378,26 @@ input[type='color']::-webkit-color-swatch {
    A column per device, two pills each, scrolling sideways when there are more columns than
    width, as on Android. */
 
+#topBarLeft {
+  /* Takes the width the logo column leaves, and may go narrower than its pills: the strip
+     scrolls sideways instead of pushing the logo out of the window. */
+  flex: 1 1 0;
+  min-width: 0;
+  margin-right: 10px;
+}
+#titleBlock {
+  /* As wide as the title, so that About stays under the title's right end. */
+  align-self: flex-start;
+}
+#bluetoothRow .fork-switch-row {
+  margin: 10px 10px 0 10px;
+}
+
 #devicePills {
   display: flex;
   flex-direction: row;
   gap: 8px;
-  margin: 0 10px 6px 10px;
+  margin: 10px 0 0 0;
   overflow-x: auto;
   flex-grow: 0;
   flex-shrink: 0;
