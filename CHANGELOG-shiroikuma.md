@@ -13,6 +13,39 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+100 — 2026-12-16
+
+Built on upstream release 10.0.6, like `+098`. Two builds were made on the way, `+099` and `+100`,
+each as an APK and a `.deb`; this release is the second. The cable needs `+099` or later on both
+devices; over Wi-Fi it pairs and transfers with `+098`.
+
+### 白い熊 魔法絨毯
+
+- **Transfers over the USB cable.** When a paired phone hangs on the PC's USB cable, the desktop
+  app finds it through adb every three seconds (only devices on USB, never one adb reaches over
+  Wi-Fi), opens `adb forward` into the phone's paired listener and `adb reverse tcp:3292 tcp:3291`
+  back to its own, and sends a new control request, `REQUEST_CABLE` (5), through the forward. The
+  handshake that gets through says which paired phone it is; the phone takes the request only from
+  loopback and keeps the cable for ten seconds per request. Sends in both directions then go
+  through the tunnels — same protocol, same key, same encryption. Measured on the USB 2 cable:
+  35 MB/s by `adb push`, against 0.4 MB/s over the crowded 2.4 GHz network that prompted it.
+- **A failed cable send on the desktop falls back to Wi-Fi**; files the phone already has whole
+  are skipped there as usual.
+- **Shown on both apps**: the device's top pill reads “‹name› · USB”, with a plug instead of the
+  Wi-Fi fan and the thick 3 dp frame; a line under the pills, in the green of connecting, names the
+  device on the cable (“On the USB cable: sktx — transfers go over the cable.”); a running
+  transfer's heading ends in “· USB”; and the log says once when the cable comes and once when it
+  goes. The desktop's Devices panel shows “● on the USB cable”.
+- **Quiet**: the cable requests write nothing to either log; the listener holds a connection's
+  lines until its offer shows that it moves files.
+- **Cable transfers stay out of the Wi-Fi figures**: no narrow-channel check and no entry in the
+  best-speed record.
+- Every new text is in Japanese as well.
+
+### Upstream Flying Carpet
+
+Nothing new: still release 10.0.6.
+
 ## 10.0.6+098 — 2026-12-08
 
 Built on upstream release 10.0.6, like `+096`. Two builds were made on the way, `+097` and `+098`,

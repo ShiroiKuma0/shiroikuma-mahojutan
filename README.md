@@ -8,7 +8,7 @@
 
 A fork of [Flying Carpet](https://github.com/spieglt/FlyingCarpet) with **major additions**:
 **paired devices** — send to a device you already know in one tap, with nothing to do on the device
-receiving — a full yellow-on-black theme, an in-app *白い熊 魔法絨毯 UI* page that restyles every single surface, a live
+receiving, and **over the USB cable** when the phone hangs on the PC — a full yellow-on-black theme, an in-app *白い熊 魔法絨毯 UI* page that restyles every single surface, a live
 transfer readout with speed and ETA, one-tap receiving into the directory you used last, one-zip
 Export/Import of everything you have set, a headless backup surface that lets a sister app back
 this one up — and put it back on a wiped phone — external font
@@ -28,9 +28,22 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+098`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+100`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
+
+---
+
+## 🔌 Over the USB cable, when there is one
+
+A paired phone on the PC's USB cable transfers through the cable, not through the access point.
+Away from home that is the difference between 0.4 MB/s on a crowded 2.4 GHz network and the
+cable's 35 MB/s. The desktop app finds the phone through adb, opens a tunnel each way and tells the
+phone every three seconds that the cable is there; the same handshake under the same pair key
+proves which phone it is. Both apps say so plainly: the device's pill reads **“name · USB”** with
+a plug and a thick frame, a line under the pills names the device on the cable, a running transfer's
+heading ends in “· USB”, and the log notes when the cable comes and goes. Pull the cable and both
+go back to Wi-Fi by themselves.
 
 ---
 
