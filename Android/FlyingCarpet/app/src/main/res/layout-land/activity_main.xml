@@ -158,6 +158,28 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/devicePills" />
 
+    <!-- Fork: empties the log box (白い熊, 2026-12-16). Sits on the box's top-right corner;
+         the log is bottom-gravity, so the corner is the last place text reaches. -->
+    <Button
+        android:id="@+id/clearOutputButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="6dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="@string/clear_output"
+        android:textSize="14sp"
+        app:layout_constraintEnd_toEndOf="@+id/outputBox"
+        app:layout_constraintTop_toTopOf="@+id/outputBox" />
+
+
     <Button
         android:id="@+id/startButton"
         android:layout_width="wrap_content"

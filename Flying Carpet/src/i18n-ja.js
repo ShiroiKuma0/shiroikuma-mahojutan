@@ -170,6 +170,7 @@ export const JA = {
   "Hotspot": "ホットスポット",
   "Shared Network": "共有ネットワーク",
   "Cancel Transfer": "転送をキャンセル",
+  "Clear": "消去",
   "Files to send": "送信するファイル",
   "Directory to send": "送信するディレクトリ",
   "Select directory": "ディレクトリを選択",

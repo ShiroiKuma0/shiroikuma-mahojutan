@@ -39,6 +39,7 @@
     <string name="reachableHintOff">オフ — ペアリングした端末からこの端末へ送れるのは、このアプリを開いている間だけです。</string>
     <string name="uiSettingsTitle">白い熊 魔法絨毯 UI</string>
     <string name="uiSettingsLink">白い熊 魔法絨毯 UI</string>
+    <string name="clear_output">消去</string>
     <string name="sendShared">共有された %1$d 件を送る</string>
     <string name="devicesLink">端末 ＋</string>
 </resources>

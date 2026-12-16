@@ -113,6 +113,12 @@
       </div>
       <button type="button" id="cancelButton" class="fork-pill fork-big" onclick="cancelTransfer()" style="display: none; margin: 10px; min-height: 25px;">Cancel Transfer</button>
 
+      <!-- fork: empties the log box (白い熊, 2026-12-16). A zero-height anchor just above the box,
+           so the pill rides on the box's top-right corner without changing the column's layout
+           and without living inside the box, whose innerText the log rewrites. -->
+      <div id="clearOutputAnchor" style="position: relative; height: 0; flex: 0 0 0;">
+        <button type="button" id="clearOutputButton" class="fork-pill" data-i18n onclick="clearOutput()" style="position: absolute; top: 12px; right: 10px; z-index: 1; padding: 2px 14px;">Clear</button>
+      </div>
       <!-- output box -->
       <div id="outputBox" class="horizontalContainer" style="flex-grow: 9; flex-shrink: 9; overflow-y: auto; padding: 5px; margin-top: 5px;">
         Welcome to 白い熊 魔法絨毯!<br>Once other options are selected, drag and drop can be used to start a transfer.

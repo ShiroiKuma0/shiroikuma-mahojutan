@@ -37,7 +37,7 @@
   },
   "productName": "shiroikuma-mahojutan",
   "mainBinaryName": "shiroikuma-mahojutan",
-  "version": "10.0.6+100",
+  "version": "10.0.6+101",
   "identifier": "dev.spiegl",
   "plugins": {},
   "app": {

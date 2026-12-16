@@ -179,6 +179,15 @@ object TransferFeed {
      */
     fun snapshot(): Pair<String, Long> = outputLog.toString() to outputSeq
 
+    /**
+     * Main thread only. Empties the on-screen transcript (白い熊, 2026-12-16). The sequence number
+     * runs on, so a recreated Activity still skips the line LiveData redelivers; the transcript
+     * file on disk is left whole, as the record of what happened.
+     */
+    fun clear() {
+        outputLog.setLength(0)
+    }
+
     val progressBar = MutableLiveData(0)
     // "123 MB / 1.2 GB · 8.7 MB/s · 2m 05s left", shown above the bar. Empty hides the line.
     val progressDetails = MutableLiveData("")

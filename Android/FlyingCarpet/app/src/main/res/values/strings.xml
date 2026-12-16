@@ -41,6 +41,7 @@
     <string name="reachableHintOff">Off — paired devices can send to this phone only while the app is open.</string>
     <string name="uiSettingsTitle">白い熊 魔法絨毯 UI</string>
     <string name="uiSettingsLink">白い熊 魔法絨毯 UI</string>
+    <string name="clear_output">Clear</string>
     <!-- Fork: the send button's label while a shared selection is armed. It normally means
          "pick files"; with a share already in hand it means "send these", and the old label
          read as though tapping it would throw the share away. -->

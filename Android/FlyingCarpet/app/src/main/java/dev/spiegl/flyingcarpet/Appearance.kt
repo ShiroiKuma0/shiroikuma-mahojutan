@@ -389,7 +389,7 @@ object Appearance {
         // this it inflated as a stock filled MaterialButton — a purple slab beside a yellow
         // pill, which is exactly how it looked on 白い熊's screen (2026-09-11).
         applyText(activity, s, R.id.devicesButton, "devicesButton", setText = true)
-        for (buttonId in listOf(R.id.devicesButton, R.id.uiButton)) {
+        for (buttonId in listOf(R.id.devicesButton, R.id.uiButton, R.id.clearOutputButton)) {
             activity.findViewById<MaterialButton>(buttonId)?.let { b ->
                 applyPill(activity, s, b, "uiButton", bgKey = "uiButton.bg", textKey = "uiButton.color", main = false)
             }

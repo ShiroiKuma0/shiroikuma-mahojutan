@@ -1251,6 +1251,11 @@ class MainActivity : AppCompatActivity() {
             scrollOutputToBottom()
         }
         scrollOutputToBottom()
+        findViewById<View>(id.clearOutputButton).setOnClickListener {
+            TransferFeed.clear()
+            outputBox.text = ""
+            outputBox.scrollTo(0, 0)
+        }
         progressBar = findViewById(id.progressBar)
         viewModel.progressBar.observe(this) { value ->
             progressBar.progress = value
@@ -1298,7 +1303,7 @@ class MainActivity : AppCompatActivity() {
         // Emitted before bluetoothOnCreate() below so it stays the first line, and only when
         // the transcript is empty so a rotation (which replays the ViewModel's log) doesn't
         // repeat it.
-        if (transcript.isEmpty()) {
+        if (seededThrough == 0L) {
             viewModel.outputText(getString(R.string.welcome))
         }
 

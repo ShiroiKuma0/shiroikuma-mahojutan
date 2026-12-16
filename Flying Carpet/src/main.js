@@ -320,8 +320,15 @@ function rememberFolder(folder) {
 }
 
 function output(msg) {
-  outputBox.innerText += '\n' + msg;
+  // after "Clear" the box is empty, and its first line needs no blank line above it
+  outputBox.innerText = outputBox.innerText ? outputBox.innerText + '\n' + msg : msg;
   outputBox.scrollTop = outputBox.scrollHeight;
+}
+
+// Fork: the "Clear" pill on the log box's corner (白い熊, 2026-12-16).
+function clearOutput() {
+  outputBox.innerText = '';
+  outputBox.scrollTop = 0;
 }
 
 // in-page replacement for window.prompt(), whose title shows the webview origin.
@@ -997,6 +1004,7 @@ window.startDirectory = () => {
 
 window.startTransfer = startTransfer;
 window.cancelTransfer = cancelTransfer;
+window.clearOutput = clearOutput;
 window.selectFiles = selectFiles;
 window.selectFolder = selectFolder;
 window.bluetoothChange = bluetoothChange;
