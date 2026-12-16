@@ -128,6 +128,12 @@ object SendSheet {
         }
 
         rebuild()
+        // Fork: the cable can come or go while the sheet is open; redraw so the plug follows.
+        (activity as? LifecycleOwner)?.let { owner ->
+            val cableWatch = androidx.lifecycle.Observer<Set<String>> { rebuild() }
+            Cable.peers.observe(owner, cableWatch)
+            dialog.setOnDismissListener { Cable.peers.removeObserver(cableWatch) }
+        }
         dialog.show()
         // Drawn from what is already known, then refreshed by a real scan — so the sheet is
         // useful the instant the share lands rather than a second and a half later.
@@ -216,13 +222,23 @@ object SendSheet {
         val reachable = System.currentTimeMillis() / 1000 - peer.lastSeen < 60 &&
             peer.lastIp != null
         val name = peer.displayName
+        // Fork: a device on the PC's USB cable is sent to through the cable on the network
+        // route (PairedController.send), so its pill says so the way the main page's top pill
+        // does — the plug, the route beside the name and the thick frame (白い熊, 2026-12-16).
+        // Over a hotspot the cable is not used, so that route keeps its bolt.
+        val cable = !overHotspot && Cable.isOn(peer.deviceId)
         column.addView(
             // As wide as its name and no wider — the same pill as on the main page. Stretched
             // across the sheet it stopped reading as a device and started reading as a bar
             // (白い熊, 2026-09-11).
             // The route's mark before the name, in the connect green: every device in the list
             // has one, so the names share one edge whichever route is chosen.
-            ForkDialog.pill(context, name, onClick = onClick).apply {
+            ForkDialog.pill(
+                context,
+                if (cable) context.getString(R.string.main_pill_over_cable, name) else name,
+                main = cable,
+                onClick = onClick,
+            ).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -235,6 +251,9 @@ object SendSheet {
                 )
                 if (overHotspot) {
                     ForkDialog.icon(this, Icons.Icon.BOLT, IconRole.CONNECT)
+                } else if (cable) {
+                    ForkDialog.icon(this, Icons.Icon.CABLE, IconRole.CONNECT)
+                    contentDescription = context.getString(R.string.main_files_over_cable, name)
                 } else {
                     ForkDialog.icon(this, R.drawable.ic_wifi, dim = !reachable)
                 }
@@ -243,7 +262,7 @@ object SendSheet {
         val hint = Roles.color(context, "sheet.hint")
         // Only for the network route. Over a hotspot there is a tap to make on the far device
         // regardless, so "not seen recently" would be noise rather than information.
-        if (!overHotspot && !reachable) {
+        if (!overHotspot && !reachable && !cable) {
             column.addView(
                 ForkDialog.label(
                     context,
