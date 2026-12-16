@@ -28,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+102`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+103`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -41,7 +41,7 @@ Away from home that is the difference between 0.4 MB/s on a crowded 2.4 GHz netw
 cable's 35 MB/s. The desktop app finds the phone through adb, opens a tunnel each way and tells the
 phone every three seconds that the cable is there; the same handshake under the same pair key
 proves which phone it is. Both apps say so plainly: the device's pill reads **“name · USB”** with
-a plug and a thick frame, a line under the pills names the device on the cable, a running transfer's
+a plug and a thick frame — on the main page and in the share sheet alike —, a line under the pills names the device on the cable, a running transfer's
 heading ends in “· USB”, and the log notes when the cable comes and goes. Pull the cable and both
 go back to Wi-Fi by themselves.
 

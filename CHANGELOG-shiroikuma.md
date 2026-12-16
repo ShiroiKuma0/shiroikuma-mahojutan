@@ -13,6 +13,20 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+103 — 2026-12-16
+
+Built on upstream release 10.0.6, like `+102`. One build, an APK and a `.deb`; the `.deb` differs
+from `+102` only in its version.
+
+### 白い熊 魔法絨毯
+
+- **The share sheet shows the device on the USB cable.** On the “This network” route a send to a
+  paired device on the PC's USB cable goes through the cable, and the sheet now says so the way
+  the main page's top pill does: the plug in place of the Wi-Fi fan, the thick frame and “· USB”
+  beside the name — e.g. “sktx · USB”. The “not seen recently on this network” line is left off
+  for it, since the network is not used. Plugging the cable in or pulling it while the sheet is
+  open redraws it at once. The hotspot route keeps the bolt, as it does not use the cable.
+
 ## 10.0.6+102 — 2026-12-16
 
 Built on upstream release 10.0.6, like `+101`. One build, an APK and a `.deb`; the `.deb` differs
