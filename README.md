@@ -28,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+100`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+101`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -260,6 +260,9 @@ directory to receive into — arms this device and then goes quiet until the oth
 which is indistinguishable from a hang if you do not already know the other end is what is holding
 things up. So a selection now prints the action to take over there, and says plainly that this
 device is waiting for it.
+
+When the log has said enough, **the “Clear” pill on its top-right corner empties it** — on both
+apps, with the transcript file on the phone left whole.
 
 ---
 

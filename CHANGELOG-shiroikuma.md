@@ -13,6 +13,21 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+101 — 2026-12-16
+
+Built on upstream release 10.0.6, like `+100`. One build, an APK and a `.deb`.
+
+### 白い熊 魔法絨毯
+
+- **A Clear pill on the log box, on both apps.** A small pill, “Clear” (「消去」 in Japanese), sits
+  on the log box's top-right corner — the corner new lines reach last, since the log fills from
+  the bottom. It wears the colours of the Devices and UI pills.
+- **Android**: a tap empties the on-screen transcript. A rotation afterwards keeps the box empty
+  and does not print the welcome line again. The transcript file on disk is left whole, as the
+  record of what happened.
+- **Desktop**: a tap empties the box, and the first line after it starts at the top, without a
+  blank line above it.
+
 ## 10.0.6+100 — 2026-12-16
 
 Built on upstream release 10.0.6, like `+098`. Two builds were made on the way, `+099` and `+100`,
