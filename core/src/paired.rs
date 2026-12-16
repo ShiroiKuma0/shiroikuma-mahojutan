@@ -70,10 +70,24 @@ pub const REQUEST_REASSOCIATE: u64 = 3;
 /// narrow-channel dialog's "Restart the transfer", for the direction the phone cannot restart
 /// by itself.
 pub const REQUEST_RESEND: u64 = 4;
+/// "You are on the cable to me." Sent by the desktop every few seconds through the adb tunnel
+/// it holds to a phone on USB (fork_cable.rs). The phone takes it only from a loopback
+/// connection — which is what a tunnel delivers — and answers "ok"; while these keep coming it
+/// sends to this device through the tunnel and shows the cable on the device's pill. The
+/// completed handshake is also what tells the desktop which paired device is on the cable.
+pub const REQUEST_CABLE: u64 = 5;
+
+/// The phone's end of the reverse tunnel: a connection to 127.0.0.1 on this port reaches the
+/// desktop's paired listener (`adb reverse tcp:3292 tcp:3291`). Not the presence port itself,
+/// which the phone's own listener already holds on every address.
+pub const CABLE_PHONE_PORT: u16 = 3292;
 
 /// The requests that move no files: a question, an answer, and the connection is done.
 pub fn is_control(request: u64) -> bool {
-    matches!(request, REQUEST_LINK_STATUS | REQUEST_REASSOCIATE | REQUEST_RESEND)
+    matches!(
+        request,
+        REQUEST_LINK_STATUS | REQUEST_REASSOCIATE | REQUEST_RESEND | REQUEST_CABLE
+    )
 }
 
 /// The hello's own version, separate from the offer's: the two live on opposite sides of

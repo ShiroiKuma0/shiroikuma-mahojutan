@@ -405,6 +405,33 @@ input[type='color']::-webkit-color-swatch {
 #devicePills[hidden] {
   display: none;
 }
+/* Fork: the device on the USB cable — its top pill in the thick frame, and a line under the
+   strip naming it, in the green of connecting. */
+.fork-split-pill.fork-cable {
+  border-width: 3px;
+}
+.fork-split-pill.fork-cable .fork-pill-files {
+  font-weight: bold;
+}
+.fork-split-pill.fork-cable .fork-pill-directory {
+  border-left-width: 3px;
+}
+#cableStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0 0;
+  font-size: 14px;
+  color: var(--role-icon-connect, currentColor);
+}
+#cableStatus[hidden] {
+  display: none;
+}
+#cableStatus .fork-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
 .fork-device-column {
   display: flex;
   flex-direction: column;

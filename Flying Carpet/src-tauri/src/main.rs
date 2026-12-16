@@ -19,6 +19,8 @@ use tokio::sync::mpsc;
 // Fork: paired devices. Everything the feature needs lives in this module; only the
 // registrations below reach into upstream's file.
 mod fork_paired;
+// fork: transfers over the USB cable, through adb (fork_cable.rs)
+mod fork_cable;
 // Fork: parallel paired transfers. Same arrangement.
 mod fork_lanes;
 
@@ -401,6 +403,8 @@ async fn main() {
             // Fork: serve paired devices for as long as the app runs. No-op until this
             // device has been paired with something.
             fork_paired::restart_serving(&_app.handle().clone());
+            // Fork: watch for a paired phone on the USB cable.
+            fork_cable::start(&_app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {

@@ -141,7 +141,7 @@ impl PairedState {
         self.snapshot().key_ring()
     }
 
-    fn snapshot(&self) -> PairingStore {
+    pub(crate) fn snapshot(&self) -> PairingStore {
         self.store.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
@@ -173,6 +173,9 @@ pub struct PeerView {
     pub auto_accept: bool,
     /// Answered by the last scan, rather than merely remembered from an earlier one.
     pub reachable: bool,
+    /// On this machine's USB cable now, so transfers with it go over the cable
+    /// (fork_cable.rs).
+    pub cable: bool,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -184,6 +187,13 @@ pub struct PairedStatus {
     pub peers: Vec<PeerView>,
     pub serving: bool,
     pub port: u16,
+}
+
+/// Tells the page that something it shows changed without the store changing — the cable
+/// coming or going.
+pub fn notify_changed(app: &AppHandle) {
+    let state: State<PairedState> = app.state();
+    let _ = app.emit("pairedChanged", status_of(&state.snapshot()));
 }
 
 fn status_of(store: &PairingStore) -> PairedStatus {
@@ -205,6 +215,7 @@ fn status_of(store: &PairingStore) -> PairedStatus {
                 last_seen: p.last_seen,
                 auto_accept: p.auto_accept,
                 reachable: false,
+                cable: crate::fork_cable::on_cable(&p.device_id),
             })
             .collect(),
         serving: store.should_serve(),
@@ -419,6 +430,7 @@ pub async fn paired_scan(
                 last_seen: p.last_seen,
                 auto_accept: p.auto_accept,
                 reachable: live.is_some(),
+                cable: crate::fork_cable::on_cable(&p.device_id),
             }
         })
         .collect())
@@ -536,6 +548,34 @@ pub async fn run_send(
     let identity_id = store.device_id_bytes();
     let identity_name = store.name.clone();
     let peer_name = peer.display_name();
+
+    // The cable first, when the device hangs on it: no access point in the way. A cable
+    // pulled mid-transfer, or a tunnel adb has dropped, falls through to Wi-Fi below, and
+    // the files the other device already has whole are skipped there as usual.
+    if let Some(port) = crate::fork_cable::port_for(device_id) {
+        ui.output(crate::fork_cable::over_cable_line());
+        ui.mark_cable();
+        match paired::send_to_peer(
+            IpAddr::V4(Ipv4Addr::LOCALHOST),
+            port,
+            &key,
+            &peer_name,
+            identity_id,
+            &identity_name,
+            file_list,
+            ui,
+            conflict_rx,
+        )
+        .await
+        {
+            Ok(()) => return Ok(()),
+            Err(e) => ui.output(&trf!(
+                "The cable did not carry it: {} Trying over Wi-Fi...",
+                "ケーブルでは送れませんでした: {} Wi-Fi で試します…",
+                e
+            )),
+        }
+    }
 
     let mut address: Option<IpAddr> = peer
         .last_ip

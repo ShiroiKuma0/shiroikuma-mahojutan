@@ -35,6 +35,8 @@ const PATHS = {
   wifi: 'M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0M12 19.5h.01',
   network: 'M12 3v6M5 21v-6h14v6M12 9v6M3 21h4M10 21h4M17 21h4',
   bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
+  // a USB plug on its lead: the route when the device hangs on this machine's cable
+  cable: 'M8 9h8v5a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2zM10 9V4M14 9V4M12 16v5',
   device: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
   tag: 'M4 12V5h7l9 9-7 7zM8 8.5h.01',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',

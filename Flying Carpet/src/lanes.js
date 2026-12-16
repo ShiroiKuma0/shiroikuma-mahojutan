@@ -132,6 +132,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   await appWindow.listen('laneOpened', (event) => openLane(event.payload));
   await appWindow.listen('laneStarted', (event) => startLane(event.payload.lane));
   await appWindow.listen('laneEnded', (event) => closeLane(event.payload.lane));
+  // Fork: the lane runs over the USB cable — the heading says so, as on the phone.
+  await appWindow.listen('laneCable', (event) => {
+    const lane = lanes.get(event.payload.lane);
+    if (lane) lane.name.innerText = `${lane.info.peer_name || t('Paired device')} · USB`;
+  });
 
   await appWindow.listen('laneProgress', (event) => {
     const lane = lanes.get(event.payload.lane);

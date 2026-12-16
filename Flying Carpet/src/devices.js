@@ -157,7 +157,9 @@ function deviceGroup(peer) {
 
   const row = el('button', 'fork-list-pill');
   row.type = 'button';
-  row.title = t('Send files to {0} over this network', name);
+  row.title = peer.cable
+    ? t('Send files to {0} over the USB cable', name)
+    : t('Send files to {0} over this network', name);
   row.appendChild(icon('device', peer.reachable ? 'role.list.online' : 'role.list.offline'));
   row.appendChild(el('span', 'fork-list-text', name));
   // It opens the file picker.
@@ -165,7 +167,9 @@ function deviceGroup(peer) {
   row.onclick = () => sendTo(peer);
   group.appendChild(row);
 
-  const state = peer.reachable
+  const state = peer.cable
+    ? t('● on the USB cable')
+    : peer.reachable
     ? t('● on this network — {0}', peer.last_ip)
     : peer.last_ip
       ? t('○ {0} at {1}', whenSeen(peer.last_seen), peer.last_ip)
@@ -742,15 +746,20 @@ function renderPills(state) {
     const name = displayName(peer);
     const column = el('div', 'fork-device-column');
     column.dataset.deviceId = peer.device_id;
+    // On the USB cable the top pill goes over the cable instead (fork_cable.rs), and its
+    // mark says so: the plug in place of the Wi-Fi fan.
     const network = splitPill(
       name,
-      t('over this network'),
+      peer.cable ? t('over the USB cable') : t('over this network'),
       () => sendTo(peer, false),
       () => sendTo(peer, true),
     );
-    // Both routes reach the device, so both marks are the green of connecting.
-    network.appendChild(icon('wifi', 'connect'));
-    network.appendChild(document.createTextNode(name));
+    // Both routes reach the device, so both marks are the green of connecting. On the cable
+    // the route is also written beside the name and the pill wears the thick frame, so it
+    // cannot be mistaken for the Wi-Fi one (白い熊, 2026-12-16).
+    network.appendChild(icon(peer.cable ? 'cable' : 'wifi', 'connect'));
+    network.appendChild(document.createTextNode(peer.cable ? `${name} · USB` : name));
+    if (peer.cable) network.parentElement.classList.add('fork-cable');
     const hotspot = splitPill(
       name,
       t('over a hotspot'),
@@ -770,6 +779,19 @@ function renderPills(state) {
     return column;
   });
   strip.replaceChildren(...columns);
+  renderCableStatus(peers);
+}
+
+/** The line under the strip that names the paired devices on the USB cable, while any is. */
+function renderCableStatus(peers) {
+  const line = document.getElementById('cableStatus');
+  if (!line) return;
+  const names = peers.filter((p) => p.cable).map(displayName);
+  line.hidden = names.length === 0;
+  line.replaceChildren();
+  if (names.length === 0) return;
+  line.appendChild(icon('cable', 'connect'));
+  line.appendChild(document.createTextNode(t('On the USB cable: {0} — transfers go over the cable.', names.join(', '))));
 }
 
 export function openDevicesPanel() {

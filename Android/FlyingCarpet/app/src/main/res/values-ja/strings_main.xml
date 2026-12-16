@@ -38,6 +38,11 @@
     <string name="main_dir_empty">そのディレクトリは空です。</string>
     <string name="main_dir_over_hotspot">ホットスポット経由で %1$s にディレクトリを送る</string>
     <string name="main_dir_over_network">このネットワーク経由で %1$s にディレクトリを送る</string>
+    <string name="main_pill_over_cable">%1$s · USB</string>
+    <string name="main_cable_status">USB ケーブル: %1$s — 転送はケーブルを使います。</string>
+    <string name="main_lane_over_cable">" · USB"</string>
+    <string name="main_dir_over_cable">USB ケーブル経由で %1$s にディレクトリを送る</string>
+    <string name="main_files_over_cable">USB ケーブル経由で %1$s にファイルを送る</string>
     <string name="main_dir_unopenable">選んだディレクトリを開けませんでした。</string>
     <string name="main_discovery_cancelled">探索をキャンセルしました。</string>
     <string name="main_discovery_error">探索エラー: %1$s</string>

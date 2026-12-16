@@ -30,6 +30,8 @@ import java.net.Socket
 
 /** How long a scan listens. Long enough for a /21 sweep's chunk delays plus the replies. */
 private const val SCAN_WINDOW_MS = 1500L
+/** This phone's own end of the cable's reverse tunnel (see [Cable]). */
+private const val LOOPBACK = "127.0.0.1"
 
 /** A control request's read deadline: an answer takes well under a second when there is one. */
 private const val CONTROL_TIMEOUT_MS = 5000
@@ -462,6 +464,8 @@ class PairedController(
      * Counted from the first file to the last, files the other device already had left out.
      */
     private fun noteSpeed(lane: PairedLane) {
+        // The speed book is what Wi-Fi is held up against; the cable would only flatter it.
+        if (lane.overCable) return
         val id = lane.peerId ?: return
         val totals = lane.totals ?: return
         SpeedBook.record(
@@ -478,6 +482,8 @@ class PairedController(
      * reports the last frame it saw, and a dialog this loud must not be raised by one ACK.
      */
     private suspend fun watchLink(lane: PairedLane) {
+        // No access point is in the way of a cable.
+        if (lane.overCable) return
         // An incoming lane does not know its caller until the offer has been read.
         var waited = 0
         while (lane.peerId == null || lane.state != PairedLane.State.RUNNING) {
@@ -776,6 +782,9 @@ class PairedController(
         )
         lane.client = socket
         lane.mode = Mode.Receiving
+        // Through the cable's tunnel the caller arrives from this phone's own loopback.
+        lane.overCable = socket.inetAddress?.isLoopbackAddress == true
+        lane.holdLog()
         val session = PairedSession(
             key = null,
             sending = false,
@@ -797,6 +806,16 @@ class PairedController(
                 )
             },
             decide = { offer -> decide(offer, alreadyBusy = false, lane = lane) },
+            onCable = { offer ->
+                // Only from the tunnel, and only from a device paired with this one — the
+                // handshake has already proved it holds that device's key.
+                if (lane.overCable && pairing.findPeer(offer.deviceId) != null) {
+                    Cable.heard(offer.deviceId)
+                    true
+                } else {
+                    false
+                }
+            },
         )
         lane.pairedSession = session
         lane.job = kotlin.coroutines.coroutineContext[Job]
@@ -814,6 +833,8 @@ class PairedController(
             // The OS is not in the offer — it is looked up from the paired store by id, which
             // is where it was recorded when the device was found.
             hostForPairedPeer(offer?.deviceId, null)
+        } catch (e: ControlAnswered) {
+            // A cable request, answered. Nothing to say.
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -825,6 +846,10 @@ class PairedController(
                 lane.outputText(str(R.string.pair_transfer_error, e.message.orEmpty()))
             }
         } finally {
+            // Whatever is still held: said for a stranger on the network, as before; dropped
+            // for the tunnel, where the desktop tries each paired key in turn to find out
+            // which phone hangs on its cable, and the wrong ones fail here by design.
+            lane.releaseLog(!lane.overCable)
             watcher.cancel()
             lane.close()
             TransferLanes.finish(lane)
@@ -941,7 +966,15 @@ class PairedController(
         lane.job = scope.launch {
             try {
                 TransferLanes.awaitTurn(lane)
-                var connected = peer.lastIp?.let { lane.connectToPairedPeer(it) } == true
+                // The cable first, while the desktop says this phone hangs on it: no access
+                // point in the way. Falls through to Wi-Fi when the tunnel does not answer.
+                var connected = false
+                if (Cable.isOn(peer.deviceId)) {
+                    lane.outputText(str(R.string.pair_cable_using))
+                    connected = lane.connectToPairedPeer(LOOPBACK, CABLE_PHONE_PORT)
+                    lane.overCable = connected
+                }
+                if (!connected) connected = peer.lastIp?.let { lane.connectToPairedPeer(it) } == true
                 if (!connected) {
                     lane.outputText(str(R.string.pair_ctl_looking_for, peer.displayName))
                     val fresh = locate(peer.deviceId)

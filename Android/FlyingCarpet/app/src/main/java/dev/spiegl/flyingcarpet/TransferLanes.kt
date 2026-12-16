@@ -82,8 +82,32 @@ class PairedLane(
     var cancelled = false
         private set
 
+    /** Fork: this lane runs through the USB cable's tunnel (see [Cable]), not over Wi-Fi. */
+    @Volatile
+    var overCable = false
+        set(value) {
+            field = value
+            title.postValue(heading())
+        }
+
+    /**
+     * Lines held back until it is known whether this connection moves anything — the
+     * listener's lanes start holding, because a [REQUEST_CABLE] arrives every three seconds
+     * and would otherwise write its handshake into the log each time. Null when not holding.
+     */
+    private var held: MutableList<String>? = null
+
+    fun holdLog() = synchronized(this) { held = mutableListOf() }
+
+    /** Stops holding; [say] decides whether what was held is said or dropped. */
+    fun releaseLog(say: Boolean) {
+        val lines = synchronized(this) { held.also { held = null } } ?: return
+        if (say) lines.forEach(log)
+    }
+
     private fun heading(): String =
-        (if (sending) "→ " else "← ") + peerName.ifEmpty { str(R.string.main_a_paired_device) }
+        (if (sending) "→ " else "← ") + peerName.ifEmpty { str(R.string.main_a_paired_device) } +
+            (if (overCable) str(R.string.main_lane_over_cable) else "")
 
     // ── what the wire pipeline reads (TransferLane) ───────────────────────────────────────
 
@@ -126,7 +150,9 @@ class PairedLane(
     override fun outputText(msg: String) {
         val line = msg.trim()
         if (line.isEmpty() || line.all { it == '=' }) return
-        log("[${peerName.ifEmpty { str(R.string.main_paired_device_tag) }}] $line")
+        val tagged = "[${peerName.ifEmpty { str(R.string.main_paired_device_tag) }}] $line"
+        synchronized(this) { held?.let { it.add(tagged); return } }
+        log(tagged)
     }
 
     /** A lane never has a hotspot: it runs on the network both devices are already on. */

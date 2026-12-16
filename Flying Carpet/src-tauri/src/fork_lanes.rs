@@ -141,6 +141,13 @@ impl LaneUi {
     fn lane(&self) -> Option<(LaneId, String)> {
         self.bound.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
+
+    /// Fork: this lane runs over the USB cable (fork_cable.rs) — its heading says so.
+    pub fn mark_cable(&self) {
+        if let Some((lane, _)) = self.lane() {
+            let _ = self.app.emit("laneCable", LanePayload { lane });
+        }
+    }
 }
 
 impl UI for LaneUi {
@@ -401,6 +408,8 @@ pub fn others_active(app: &AppHandle, device_id: &str) -> bool {
 pub struct Incoming {
     ui: LaneUi,
     cancel: Mutex<Option<oneshot::Sender<()>>>,
+    /// Arrived from this machine's own loopback: through the cable's reverse tunnel.
+    cable: bool,
 }
 
 /// Turns an accepted offer into a lane, or says why not. Called from `decide`, after the
@@ -437,6 +446,9 @@ pub fn admit_receive(
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = Some((lane.id, lane.peer_name.clone()));
         let _ = app.emit("laneOpened", lane);
+        if incoming.cable {
+            incoming.ui.mark_cable();
+        }
     }
     Ok(())
 }
@@ -448,6 +460,7 @@ pub fn spawn_receive(app: AppHandle, tcp: TcpStream, addr: SocketAddr) {
     let incoming = Arc::new(Incoming {
         ui: LaneUi::unbound(app.clone()),
         cancel: Mutex::new(Some(cancel_tx)),
+        cable: addr.ip().is_loopback(),
     });
     tokio::spawn(async move {
         let ui = incoming.ui.clone();

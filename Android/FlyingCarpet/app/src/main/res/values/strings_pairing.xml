@@ -307,4 +307,7 @@
         <item quantity="one">%1$s... (%2$ds, %3$d device heard)</item>
         <item quantity="other">%1$s... (%2$ds, %3$d devices heard)</item>
     </plurals>
+    <string name="pair_cable_on">%1$s is on the USB cable: transfers with it go over the cable.</string>
+    <string name="pair_cable_off">%1$s is no longer on the USB cable: transfers with it go over Wi-Fi again.</string>
+    <string name="pair_cable_using">Over the USB cable.</string>
 </resources>

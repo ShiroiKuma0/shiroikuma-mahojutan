@@ -70,10 +70,23 @@ const val REQUEST_LINK_STATUS = 2L
 const val REQUEST_REASSOCIATE = 3L
 /** "Send me again what you were sending when the transfer was cut." */
 const val REQUEST_RESEND = 4L
+/**
+ * "You are on the cable to me." Sent by the desktop every few seconds through the adb tunnel
+ * it holds into this phone; taken only from a loopback connection, which is what a tunnel
+ * delivers. See [Cable] and core/src/paired.rs.
+ */
+const val REQUEST_CABLE = 5L
+
+/**
+ * This phone's end of the desktop's reverse tunnel: 127.0.0.1 on this port reaches the
+ * desktop's paired listener. Must match `CABLE_PHONE_PORT` in core/src/paired.rs.
+ */
+const val CABLE_PHONE_PORT = 3292
 
 /** The requests that move no files: a question, an answer, and the connection is done. */
 fun isControlRequest(request: Long): Boolean =
-    request == REQUEST_LINK_STATUS || request == REQUEST_REASSOCIATE || request == REQUEST_RESEND
+    request == REQUEST_LINK_STATUS || request == REQUEST_REASSOCIATE ||
+        request == REQUEST_RESEND || request == REQUEST_CABLE
 
 /** The hello's own version, separate from the offer's. Must match core/src/paired.rs. */
 const val HELLO_VERSION = 1L
@@ -184,6 +197,8 @@ class PairedSession(
     /** On the listener: told when a handshake claims a code this device showed. */
     val onClaimed: (Caller, String) -> Unit = { _, _ -> },
     val decide: (PairedOffer) -> Verdict = { Verdict.Refuse(Refusal.NO_DESTINATION) },
+    /** On the listener: a [REQUEST_CABLE] arrived; true when it is taken. */
+    val onCable: (PairedOffer) -> Boolean = { false },
 )
 
 // ── the hello ─────────────────────────────────────────────────────────────────────────────
@@ -353,6 +368,19 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
                 }
                 session.onClaimed(caller, offer.name)
             }
+            // What the lane held back until now is said only for a connection that moves
+            // something: a control request every three seconds must not fill the log.
+            (this@exchangePairedOffer as? PairedLane)?.releaseLog(!isControlRequest(offer.request))
+            if (offer.request == REQUEST_CABLE) {
+                if (session.onCable(offer)) {
+                    outputStream.write(longToBigEndianBytes(1L))
+                    writeBytes(outputStream, "ok".toByteArray(Charsets.UTF_8))
+                } else {
+                    outputStream.write(longToBigEndianBytes(Refusal.NOT_ALLOWED.code))
+                }
+                outputStream.flush()
+                throw ControlAnswered("ok")
+            }
             if (offer.request != REQUEST_TRANSFER && offer.request != REQUEST_RAISE_HOTSPOT) {
                 // A control request, or one from a newer build: a phone answers none of them,
                 // and must not take one for a transfer of no files.
@@ -416,12 +444,12 @@ suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
  * has not been armed — if it does not answer, it is not listening, and saying so at once is
  * more useful than fifteen attempts over thirty seconds.
  */
-suspend fun TransferLane.connectToPairedPeer(address: String): Boolean =
+suspend fun TransferLane.connectToPairedPeer(address: String, port: Int = PRESENCE_PORT): Boolean =
     withContext(Dispatchers.IO) {
         try {
             outputText(str(R.string.pair_connecting_to, address))
             val socket = Socket()
-            socket.connect(InetSocketAddress(InetAddress.getByName(address), PRESENCE_PORT),
+            socket.connect(InetSocketAddress(InetAddress.getByName(address), port),
                 CONNECT_TIMEOUT_MS)
             client = socket
             true

@@ -38,6 +38,11 @@
     <string name="main_dir_empty">That directory is empty.</string>
     <string name="main_dir_over_hotspot">Send a directory to %1$s over a hotspot</string>
     <string name="main_dir_over_network">Send a directory to %1$s over this network</string>
+    <string name="main_pill_over_cable">%1$s · USB</string>
+    <string name="main_cable_status">On the USB cable: %1$s — transfers go over the cable.</string>
+    <string name="main_lane_over_cable">" · USB"</string>
+    <string name="main_dir_over_cable">Send a directory to %1$s over the USB cable</string>
+    <string name="main_files_over_cable">Send files to %1$s over the USB cable</string>
     <string name="main_dir_unopenable">Could not open the selected directory.</string>
     <string name="main_discovery_cancelled">Discovery cancelled.</string>
     <string name="main_discovery_error">Discovery error: %1$s</string>

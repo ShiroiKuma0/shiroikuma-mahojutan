@@ -19,7 +19,7 @@ object Icons {
         EDIT, DELETE, COPY, EXPORT, IMPORT, ADD, CLOSE, CHECK, UP, RIGHT, SLIDERS, PALETTE, TEXT,
         SIZE, LIST, KEYBOARD, LOCK, DEVICE, INFO, RESET, EYE, BLOCK, TOGGLE, DIRECTORY, HISTORY,
         WIFI, BOLT, KEY, BATTERY, CAMERA, SEARCH, FILE, QR, FRAME, DIVIDER, LINK, BLUETOOTH, GLOBE,
-        DIALOG, SHEET, MENU, WINDOW, LANES, WARNING,
+        DIALOG, SHEET, MENU, WINDOW, LANES, WARNING, CABLE,
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Float = 20f): Drawable {
@@ -144,6 +144,11 @@ object Icons {
                     c.arc(5.5f, 9.5f, 18.5f, 22.5f, 225f, 90f)
                     c.arc(9f, 13f, 15f, 19f, 225f, 90f)
                     c.dot(12f, 18.5f, 1.4f)
+                }
+                // A USB plug on its lead: the route when the device hangs on the cable.
+                Icon.CABLE -> {
+                    c.r(8f, 9f, 16f, 15.5f, 2f); c.l(10f, 9f, 10f, 4f); c.l(14f, 9f, 14f, 4f)
+                    c.l(12f, 15.5f, 12f, 21f)
                 }
                 Icon.BOLT -> c.poly(13.5f, 3f, 5.5f, 13.5f, 11.5f, 13.5f, 10.5f, 21f, 18.5f, 10.5f, 12.5f, 10.5f, close = true)
                 Icon.KEY -> { c.c(8f, 12f, 4f); c.l(12f, 12f, 21f, 12f); c.l(17f, 12f, 17f, 15.5f); c.l(20.5f, 12f, 20.5f, 14.5f) }

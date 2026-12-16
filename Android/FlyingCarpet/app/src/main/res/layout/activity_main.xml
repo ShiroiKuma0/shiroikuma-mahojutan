@@ -464,7 +464,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:barrierDirection="bottom"
-        app:constraint_referenced_ids="reachableHint,devicePills" />
+        app:constraint_referenced_ids="reachableHint,devicePills,cableStatus" />
 
     <!-- The device strip spans the full width, so it has to clear both columns: the UI pill on
          the right and the reachable hint on the left, whichever ends lower. -->
@@ -498,6 +498,21 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal" />
     </HorizontalScrollView>
+
+    <!-- Fork: which paired device is on the USB cable, while one is (Cable.kt). Coloured and
+         given its plug in code, from the connect role; gone while no device is on the cable. -->
+    <TextView
+        android:id="@+id/cableStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="16dp"
+        android:visibility="gone"
+        android:textSize="15sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/devicePills" />
 
     <!-- Fork: paired devices. Beside the UI button rather than in the connection-mode row,
          because it is not a third connection mode: it is a different way in, one that skips

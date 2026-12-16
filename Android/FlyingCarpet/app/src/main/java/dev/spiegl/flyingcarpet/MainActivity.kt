@@ -828,6 +828,7 @@ class MainActivity : AppCompatActivity() {
         rows.removeAllViews()
         val peers = if (pairedController.isPaired) pairedController.pairing.peers() else emptyList()
         scroll.isVisible = peers.isNotEmpty()
+        refreshCableStatus(peers)
         if (peers.isEmpty()) return
 
         for (peer in peers) {
@@ -841,18 +842,37 @@ class MainActivity : AppCompatActivity() {
                 tag = peer.deviceId
             }
             val name = peer.displayName
+            // On the PC's USB cable the top pill goes through the cable instead (Cable.kt),
+            // and its mark says so: the plug in place of the Wi-Fi fan.
+            val cable = Cable.isOn(peer.deviceId)
             column.addView(
                 splitPill(
-                    ForkDialog.pill(this, name, ForkDialog.Corners.START) {
+                    // On the cable the route is written beside the name and the pill wears the
+                    // thick frame, so it cannot be mistaken for the Wi-Fi one (白い熊, 2026-12-16).
+                    ForkDialog.pill(
+                        this,
+                        if (cable) getString(R.string.main_pill_over_cable, name) else name,
+                        ForkDialog.Corners.START,
+                        main = cable,
+                    ) {
                         pickForPeer(peer, folder = false)
                     }.also {
                         // The Wi-Fi mark says which route this pill takes.
-                        ForkDialog.icon(it, R.drawable.ic_wifi)
+                        if (cable) {
+                            ForkDialog.icon(it, Icons.Icon.CABLE, IconRole.CONNECT)
+                            it.contentDescription = getString(R.string.main_files_over_cable, name)
+                        } else {
+                            ForkDialog.icon(it, R.drawable.ic_wifi)
+                        }
                     },
-                    folderHalf(getString(R.string.main_dir_over_network, name)) {
+                    folderHalf(
+                        getString(if (cable) R.string.main_dir_over_cable else R.string.main_dir_over_network, name),
+                        main = cable,
+                    ) {
                         pickForPeer(peer, folder = true)
                     },
                     column, rows, peer,
+                    thick = cable,
                 )
             )
             column.addView(
@@ -879,6 +899,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
+     * The line under the strip that names the paired devices on the USB cable, while any is
+     * (白い熊, 2026-12-16: the plug alone on the pill was too easy to miss).
+     */
+    private fun refreshCableStatus(peers: List<PairedPeer>) {
+        val line = findViewById<TextView>(id.cableStatus) ?: return
+        val names = peers.filter { Cable.isOn(it.deviceId) }.map { it.displayName }
+        line.isVisible = names.isNotEmpty()
+        if (names.isEmpty()) return
+        line.text = getString(R.string.main_cable_status, names.joinToString(", "))
+        line.setTextColor(Roles.icon(this, IconRole.CONNECT))
+        Icons.lead(line, Icons.Icon.CABLE, IconRole.CONNECT)
+    }
+
+    /**
      * One row of a device column: a pill with two targets. The name half sends files, the
      * one tap it always was; the folder half sends one folder. It is the strip's version of
      * the main page's "Files to send | Directory to send" twins — a choice made by where the
@@ -894,6 +928,7 @@ class MainActivity : AppCompatActivity() {
         column: View,
         rows: LinearLayout,
         peer: PairedPeer,
+        thick: Boolean = false,
     ): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -906,7 +941,10 @@ class MainActivity : AppCompatActivity() {
         folder.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.MATCH_PARENT,
-        ).apply { marginStart = -ForkDialog.strokePx(this@MainActivity) }
+        ).apply {
+            marginStart = if (thick) -ForkDialog.dp(this@MainActivity, Theme.PILL_MAIN_DP.toInt())
+            else -ForkDialog.strokePx(this@MainActivity)
+        }
         row.addView(files)
         row.addView(folder)
         // Held anywhere on the row, the column moves or the menu opens — both halves alike.
@@ -916,8 +954,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The folder half of a split pill: the glyph alone, with the words on a long press. */
-    private fun folderHalf(what: String, onClick: () -> Unit): Button =
-        ForkDialog.pill(this, "", ForkDialog.Corners.END, onClick = onClick).apply {
+    private fun folderHalf(what: String, main: Boolean = false, onClick: () -> Unit): Button =
+        ForkDialog.pill(this, "", ForkDialog.Corners.END, main = main, onClick = onClick).apply {
             ForkDialog.icon(this, R.drawable.ic_directory, sizeDp = 18)
             compoundDrawablePadding = 0
             setPadding(
@@ -1148,6 +1186,16 @@ class MainActivity : AppCompatActivity() {
         // Fork: the narrow-channel dialog, raised by a transfer that finds the PC's Wi-Fi link
         // holding it back (LinkDoctor.kt).
         LinkDoctor.attach(this, pairedController)
+        // Fork: a paired device came onto the USB cable or left it — say so once in the log,
+        // and redraw the pills, whose top route follows the cable (Cable.kt).
+        Cable.peers.observe(this) { now ->
+            val before = Cable.announced
+            Cable.announced = now
+            val name = { id: String -> pairedController.pairing.findPeer(id)?.displayName ?: id }
+            for (id in now - before) viewModel.outputText(getString(R.string.pair_cable_on, name(id)))
+            for (id in before - now) viewModel.outputText(getString(R.string.pair_cable_off, name(id)))
+            refreshDevicePills()
+        }
         peerFolderPicker = getPeerFolderPicker()
         findViewById<Button>(id.devicesButton)?.setOnClickListener { openDevicesSheet() }
         // Fork: the "Stay reachable" switch. A foreground service whose notification cannot
