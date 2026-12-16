@@ -337,7 +337,9 @@ class MainViewModel(private val application: Application) :
     fun outputSnapshot(): Pair<String, Long> = TransferFeed.snapshot()
 
     // The transcript, also written to a file under the app's own external directory:
-    //   /sdcard/Android/data/shiroikuma.mahojutan/files/logs/transcript.log
+    //   /sdcard/Android/data/shiroikuma.mahojutan/files/logs/transcript.txt
+    // Never "*.log": EMUI's Phone Manager deletes every such file under Android/data in its
+    // nightly clean-up. A transcript.log left by a build before 10.0.6+102 is renamed on start.
     // EMUI drops Log.i from third-party apps, so `adb logcat` shows nothing of ours and the phone's
     // half of a failed transfer can only be read off the screen -- where a three-second progress
     // ticker pushes it out of view within a minute (白い熊, 2026-08-08). No permission is needed for
@@ -346,7 +348,17 @@ class MainViewModel(private val application: Application) :
         try {
             val dir = java.io.File(application.getExternalFilesDir(null), "logs")
             dir.mkdirs()
-            java.io.File(dir, "transcript.log")
+            val file = java.io.File(dir, "transcript.txt")
+            val old = java.io.File(dir, "transcript.log")
+            if (old.exists()) {
+                if (file.exists()) {
+                    file.appendText(old.readText())
+                    old.delete()
+                } else {
+                    old.renameTo(file)
+                }
+            }
+            file
         } catch (e: Exception) {
             Log.e("FlyingCarpet", "No transcript file: $e")
             null
