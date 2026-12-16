@@ -13,6 +13,19 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+102 — 2026-12-16
+
+Built on upstream release 10.0.6, like `+101`. One build, an APK and a `.deb`; the `.deb` differs
+from `+101` only in its version.
+
+### 白い熊 魔法絨毯
+
+- **The phone's transcript is now `transcript.txt`**, in
+  `Android/data/shiroikuma.mahojutan/files/logs/`. EMUI's Phone Manager deletes every `*.log`
+  file under `Android/data` in its nightly clean-up, so `transcript.log` could vanish overnight.
+  A `transcript.log` left by an older build is renamed on the first transfer line (or appended,
+  if a `transcript.txt` is already there).
+
 ## 10.0.6+101 — 2026-12-16
 
 Built on upstream release 10.0.6, like `+100`. One build, an APK and a `.deb`.

@@ -28,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+101`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+102`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -408,7 +408,7 @@ can insist on the LE transport — the desktop cannot, and a dual-transport bond
 down a classic-Bluetooth link that carries no GATT.
 
 Every wait ticks with the seconds counted off, and the phone writes its transcript to
-`Android/data/shiroikuma.mahojutan/files/logs/transcript.log`, because EMUI drops an app's logcat.
+`Android/data/shiroikuma.mahojutan/files/logs/transcript.txt`, because EMUI drops an app's logcat.
 
 ---
 
