@@ -11,8 +11,11 @@ import android.net.Uri
  *
  *  - the caller opens [ACTION_PICK] for a result ([DestinationPickerActivity]) and gets
  *    [EXTRA_DESTINATION], opaque to it, and [EXTRA_LABEL], the device's name;
- *  - it puts [EXTRA_DESTINATION] back, verbatim, on its ACTION_SEND / ACTION_SEND_MULTIPLE, and
- *    MainActivity sends at once.
+ *  - it puts [EXTRA_DESTINATION] back, verbatim, on an [ACTION_SEND_TO] with the files as
+ *    EXTRA_STREAM (one Uri or a list) and as ClipData, and [QuickSendActivity] sends at once
+ *    under a dialog of its own, over the caller;
+ *  - or, as before that action existed, on its ACTION_SEND / ACTION_SEND_MULTIPLE, and
+ *    MainActivity sends at once, full screen.
  *
  * The 2026-08-10 rule — a share never starts by itself, because Hotspot and Shared Network are
  * not interchangeable — holds: the route is part of the destination, chosen when it was picked.
@@ -23,6 +26,7 @@ data class ShareDestination(val deviceId: String, val overHotspot: Boolean) {
 
     companion object {
         const val ACTION_PICK = "shiroikuma.action.PICK_SHARE_DESTINATION"
+        const val ACTION_SEND_TO = "shiroikuma.action.SEND_TO_DESTINATION"
         const val EXTRA_DESTINATION = "shiroikuma.extra.SHARE_DESTINATION"
         const val EXTRA_LABEL = "shiroikuma.extra.SHARE_DESTINATION_LABEL"
 

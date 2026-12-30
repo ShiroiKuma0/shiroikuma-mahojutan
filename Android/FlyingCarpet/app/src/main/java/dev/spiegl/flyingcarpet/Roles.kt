@@ -194,6 +194,16 @@ object Roles {
         Role("lane.cancel.frame", S_LANES, "Cancel frame", I.FRAME, DELETE, inherits = "warn.delete"),
         Role("lane.cancel.text", S_LANES, "Cancel text", I.TEXT, DELETE, inherits = "warn.delete"),
         Role("lane.cancel.bg", S_LANES, "Cancel ground", I.PALETTE, GROUND, inherits = "window.bg"),
+        // The dialog a quick target shows (QuickSendActivity); its ground, title and buttons are
+        // the dialog roles.
+        Role("quick.ring", S_LANES, "Transfer dialog: ring and graph", I.LANES, inherits = "dialog.frame"),
+        Role("quick.value", S_LANES, "Transfer dialog: figures", I.TEXT, inherits = "dialog.text"),
+        Role("quick.caption", S_LANES, "Transfer dialog: captions", I.INFO, DIM_GOLD, inherits = "dialog.note"),
+        Role("quick.icon", S_LANES, "Transfer dialog: icons and route", I.WIFI, inherits = "dialog.frame"),
+        Role(
+            "quick.frame", S_LANES, "Transfer dialog: inner frames", I.FRAME,
+            derived = { blend(color(it, "dialog.bg"), color(it, "dialog.frame"), 0.45f) },
+        ),
 
         // ── Icons: coloured by what the row does ──
         Role(IconRole.CONNECT.key, S_ICONS, "Connects, sends, receives", I.WIFI, CONNECT),

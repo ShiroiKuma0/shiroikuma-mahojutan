@@ -134,6 +134,11 @@
     <string name="ui_r_cancel_frame">キャンセルの枠</string>
     <string name="ui_r_cancel_text">キャンセルの文字</string>
     <string name="ui_r_cancel_ground">キャンセルの地の色</string>
+    <string name="ui_r_quick_ring">転送ダイアログ：円と速度グラフ</string>
+    <string name="ui_r_quick_value">転送ダイアログ：数値</string>
+    <string name="ui_r_quick_caption">転送ダイアログ：項目名</string>
+    <string name="ui_r_quick_icon">転送ダイアログ：アイコンと経路</string>
+    <string name="ui_r_quick_frame">転送ダイアログ：内側の枠</string>
     <string name="ui_r_icon_connect">接続・送信・受信</string>
     <string name="ui_r_icon_message">書く・入力する</string>
     <string name="ui_r_icon_contact">端末に関わる</string>
@@ -179,7 +184,7 @@
     <string name="ui_s_dialogs_note">すべてのダイアログとパネル：地の色・枠・文字、ボタン、中の入力欄・スライダー・チェックボックス。</string>
     <string name="ui_s_menus_note">端末を長押しすると開くメニューと、ほかのすべての操作一覧です。アイコンの色は「アイコン」、スイッチの色は「メイン画面」で決まります。</string>
     <string name="ui_s_sheets_note">端末のシート、共有で開くシート、端末ボタン、ペアリングコードです。</string>
-    <string name="ui_s_lanes_note">ペアリングした端末との転送が動いている間、メイン画面に一件ずつ出る欄です。</string>
+    <string name="ui_s_lanes_note">ペアリングした端末との転送が動いている間、メイン画面に一件ずつ出る欄と、ほかのアプリのクイック送り先で出るダイアログです。</string>
     <string name="ui_s_icons_note">アイコンの色は、その行がすることで決まります。どのメニュー・シート・画面でも同じです。</string>
     <string name="ui_s_section_icons_note">各セクションの見出しのアイコンと、索引のチップのアイコンは、そのセクションの種類で色が決まります。</string>
     <string name="ui_s_warnings_note">それ自体が意味を持つ色です。</string>

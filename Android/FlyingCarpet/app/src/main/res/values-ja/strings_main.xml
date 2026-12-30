@@ -256,4 +256,19 @@
     <string name="main_dest_gone">このクイック送り先に設定した端末は、ペアリングが解除されています。一覧から選ぶか、クイック送り先で端末を選び直してください。</string>
     <string name="main_dest_ask">これらのファイルは確認なしでは送れません。一覧から端末を選んでください。</string>
     <string name="main_dest_busy">転送中のため、共有されたファイルは受け付けませんでした。終わってからもう一度共有してください。</string>
+    <string name="main_quick_title">%1$s へ送信中</string>
+    <string name="main_quick_done">%1$s へ送りました</string>
+    <string name="main_quick_failed">%1$s へ送れませんでした</string>
+    <string name="main_quick_preparing">ファイルを準備しています…</string>
+    <string name="main_quick_background">バックグラウンドで続ける</string>
+    <string name="main_quick_cancelling">キャンセルしています…</string>
+    <string name="main_quick_speed">速度</string>
+    <string name="main_quick_left">残り</string>
+    <string name="main_quick_elapsed">経過</string>
+    <string name="main_quick_started">開始</string>
+    <string name="main_quick_over_wifi">Wi-Fiで直接</string>
+    <string name="main_quick_over_cable">USBケーブルで</string>
+    <string name="main_quick_file_of">%1$d/%2$d · %3$s</string>
+    <string name="main_quick_question">%1$s に同じ名前のファイルがあります。タップして選んでください。</string>
+    <string name="main_quick_channel">クイック送り先の失敗</string>
 </resources>

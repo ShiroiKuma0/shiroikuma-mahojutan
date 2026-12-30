@@ -68,6 +68,10 @@ class PairedController(
     /** Told about every transfer that lands, so the screen can say what arrived. */
     var onArrival: (PairedOffer) -> Unit = {}
 
+    /** Fork: told when a send of this controller gets its lane, and when that lane is over. */
+    var onLaneStart: (PairedLane) -> Unit = {}
+    var onLaneEnd: (PairedLane) -> Unit = {}
+
     val isPaired: Boolean get() = pairing.isPaired
 
     private fun identity(): LocalIdentity = LocalIdentity(
@@ -973,6 +977,7 @@ class PairedController(
         )
         val count = lane.files.size
         val name = if (count == 1) lane.files[0].name else null
+        onLaneStart(lane)
         if (TransferLanes.enqueue(lane)) {
             lane.outputText(
                 if (name != null) str(R.string.pair_ctl_queued_named, name)
@@ -1015,6 +1020,7 @@ class PairedController(
                 val watcher = scope.launch { watchLink(lane) }
                 try {
                     lane.run()
+                    lane.completed = true
                     noteSpeed(lane)
                 } finally {
                     watcher.cancel()
@@ -1023,10 +1029,14 @@ class PairedController(
                 throw e
             } catch (e: Exception) {
                 // A cancelled lane fails on its closed socket; it has already said why.
-                if (!lane.cancelled) lane.outputText(str(R.string.pair_transfer_error, e.message.orEmpty()))
+                if (!lane.cancelled) {
+                    lane.failure = e.message.orEmpty()
+                    lane.outputText(str(R.string.pair_transfer_error, e.message.orEmpty()))
+                }
             } finally {
                 lane.close()
                 TransferLanes.finish(lane)
+                onLaneEnd(lane)
                 onFinished()
             }
         }

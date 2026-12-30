@@ -260,4 +260,19 @@
     <string name="main_dest_gone">The device chosen for this quick target is no longer paired here. Choose one from the list, or pick it again in the quick target.</string>
     <string name="main_dest_ask">These files cannot be sent without asking. Choose the device from the list.</string>
     <string name="main_dest_busy">A transfer is already running, so the shared files were not taken. Share them again once it has finished.</string>
+    <string name="main_quick_title">Sending to %1$s</string>
+    <string name="main_quick_done">Sent to %1$s</string>
+    <string name="main_quick_failed">Could not send to %1$s</string>
+    <string name="main_quick_preparing">Preparing the files…</string>
+    <string name="main_quick_background">Continue in the background</string>
+    <string name="main_quick_cancelling">Cancelling…</string>
+    <string name="main_quick_speed">Speed</string>
+    <string name="main_quick_left">Left</string>
+    <string name="main_quick_elapsed">Elapsed</string>
+    <string name="main_quick_started">Started</string>
+    <string name="main_quick_over_wifi">directly over the Wi-Fi</string>
+    <string name="main_quick_over_cable">over the USB cable</string>
+    <string name="main_quick_file_of">%1$d/%2$d · %3$s</string>
+    <string name="main_quick_question">%1$s already has one of the files. Tap to answer.</string>
+    <string name="main_quick_channel">Quick targets that failed</string>
 </resources>

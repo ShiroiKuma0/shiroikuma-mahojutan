@@ -131,6 +131,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Fork: a share whose quick target already names the device: a transfer dialog over the
+             app that sent it, instead of this app full screen (ShareDestination.kt). An empty
+             affinity, so that its notification opens the dialog alone, not over the main screen. -->
+        <activity
+            android:name="dev.spiegl.flyingcarpet.QuickSendActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.FlyingCarpet.Picker">
+            <intent-filter>
+                <action android:name="shiroikuma.action.SEND_TO_DESTINATION" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="dev.spiegl.flyingcarpet.SettingsActivity"
             android:exported="false"

@@ -82,6 +82,13 @@ class PairedLane(
     var cancelled = false
         private set
 
+    /** How a finished send ended: everything through, or else why not (null when cancelled). */
+    @Volatile
+    var completed = false
+
+    @Volatile
+    var failure: String? = null
+
     /** Fork: this lane runs through the USB cable's tunnel (see [Cable]), not over Wi-Fi. */
     @Volatile
     var overCable = false

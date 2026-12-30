@@ -20,6 +20,7 @@ object Icons {
         SIZE, LIST, KEYBOARD, LOCK, DEVICE, INFO, RESET, EYE, BLOCK, TOGGLE, DIRECTORY, HISTORY,
         WIFI, BOLT, KEY, BATTERY, CAMERA, SEARCH, FILE, QR, FRAME, DIVIDER, LINK, BLUETOOTH, GLOBE,
         DIALOG, SHEET, MENU, WINDOW, LANES, WARNING, CABLE,
+        GAUGE, HOURGLASS, STOPWATCH, COMPUTER,
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Float = 20f): Drawable {
@@ -150,6 +151,14 @@ object Icons {
                     c.r(8f, 9f, 16f, 15.5f, 2f); c.l(10f, 9f, 10f, 4f); c.l(14f, 9f, 14f, 4f)
                     c.l(12f, 15.5f, 12f, 21f)
                 }
+                // The transfer dialog's figures (QuickSendActivity) and the far end of its route.
+                Icon.GAUGE -> { c.arc(3f, 6f, 21f, 24f, 180f, 180f); c.l(12f, 15f, 16.5f, 9f); c.dot(12f, 15f) }
+                Icon.HOURGLASS -> {
+                    c.l(6f, 3.5f, 18f, 3.5f); c.l(6f, 20.5f, 18f, 20.5f)
+                    c.poly(7f, 3.5f, 7f, 7.5f, 17f, 16.5f, 17f, 20.5f); c.poly(17f, 3.5f, 17f, 7.5f, 7f, 16.5f, 7f, 20.5f)
+                }
+                Icon.STOPWATCH -> { c.c(12f, 13.5f, 7.5f); c.l(12f, 13.5f, 12f, 9f); c.l(10f, 2.5f, 14f, 2.5f); c.l(12f, 2.5f, 12f, 6f) }
+                Icon.COMPUTER -> { c.r(2.5f, 4f, 21.5f, 16.5f, 1.8f); c.l(12f, 16.5f, 12f, 20.5f); c.l(8f, 20.5f, 16f, 20.5f) }
                 Icon.BOLT -> c.poly(13.5f, 3f, 5.5f, 13.5f, 11.5f, 13.5f, 10.5f, 21f, 18.5f, 10.5f, 12.5f, 10.5f, close = true)
                 Icon.KEY -> { c.c(8f, 12f, 4f); c.l(12f, 12f, 21f, 12f); c.l(17f, 12f, 17f, 15.5f); c.l(20.5f, 12f, 20.5f, 14.5f) }
                 Icon.BATTERY -> { c.r(3f, 8f, 19f, 16f, 2f); c.l(21.5f, 10.5f, 21.5f, 13.5f); c.l(6.5f, 12f, 12.5f, 12f) }

@@ -134,6 +134,11 @@
     <string name="ui_r_cancel_frame">Cancel frame</string>
     <string name="ui_r_cancel_text">Cancel text</string>
     <string name="ui_r_cancel_ground">Cancel ground</string>
+    <string name="ui_r_quick_ring">Transfer dialog: ring and graph</string>
+    <string name="ui_r_quick_value">Transfer dialog: figures</string>
+    <string name="ui_r_quick_caption">Transfer dialog: captions</string>
+    <string name="ui_r_quick_icon">Transfer dialog: icons and route</string>
+    <string name="ui_r_quick_frame">Transfer dialog: inner frames</string>
     <string name="ui_r_icon_connect">Connects, sends, receives</string>
     <string name="ui_r_icon_message">Writes or types</string>
     <string name="ui_r_icon_contact">Is about a device</string>
@@ -179,7 +184,7 @@
     <string name="ui_s_dialogs_note">Every dialog and panel: its ground, frame and texts, its buttons, and the text fields, sliders and tick boxes inside it.</string>
     <string name="ui_s_menus_note">The menu a held device opens, and every other list of actions. The icons take their colours from “Icons”, the switches from “Main page”.</string>
     <string name="ui_s_sheets_note">The Devices sheet, the sheet a share opens, the device pills and the pairing code.</string>
-    <string name="ui_s_lanes_note">The block each running paired transfer gets on the main screen.</string>
+    <string name="ui_s_lanes_note">The block each running paired transfer gets on the main screen, and the dialog a quick target of another app shows.</string>
     <string name="ui_s_icons_note">An icon is coloured by what its row does, the same way in every menu, sheet and page.</string>
     <string name="ui_s_section_icons_note">The icon of each section heading, and of its chip in the index, is coloured by what kind of thing the section is.</string>
     <string name="ui_s_warnings_note">The colours that carry a meaning of their own.</string>

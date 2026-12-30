@@ -129,12 +129,25 @@ class TransferService : Service() {
                 plural(R.plurals.main_notif_transfers, lanes.size, lanes.size) + " · " + lane.title.value.orEmpty()
             }
         }
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
+        // Fork: a quick target's transfer has a dialog of its own, and a tap brings that back
+        // rather than the whole app. A question waiting there is said here.
+        val quick = QuickSend.forNotification(lanes)
+        quick?.question?.value?.let {
+            line = str(R.string.main_quick_question, quick.peer.displayName)
+        }
+        val open = if (quick != null) {
+            PendingIntent.getActivity(
+                this, 1, QuickSendActivity.showIntent(this, quick),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        } else {
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(line.ifEmpty { str(R.string.main_notif_connecting) })

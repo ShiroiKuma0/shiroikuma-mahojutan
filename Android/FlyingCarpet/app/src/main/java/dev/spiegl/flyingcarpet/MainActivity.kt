@@ -358,43 +358,12 @@ class MainActivity : AppCompatActivity() {
             return false
         }
 
-        viewModel.files = mutableListOf()
-        viewModel.fileStreams = mutableListOf()
-        viewModel.filePaths = mutableListOf()
+        val selection = SharedSelection.load(this, uris) { viewModel.outputText(it) }
+        viewModel.files = selection.files
+        viewModel.fileStreams = selection.streams
+        viewModel.filePaths = selection.paths
         // Names of the folders among the share, for the summary line at the end.
-        val folderNames = mutableListOf<String>()
-        for (uri in uris) {
-            // A shared folder is expanded here, exactly as "Directory to send" expands a picked
-            // one, so the peer receives the folder and its contents instead of the transfer dying
-            // on the directory itself. See sharedUriIsDirectory() in Utilities.kt for why this
-            // cannot be left to openInputStream() to discover.
-            if (sharedUriIsDirectory(applicationContext, uri)) {
-                val name = sharedFolderName(uri)
-                val contents = expandSharedDirectory(applicationContext, uri)
-                if (contents == null) {
-                    viewModel.outputText(
-                        if (!hasAllFilesAccess()) getString(R.string.main_share_unreadable_access, name) else getString(R.string.main_share_unreadable_cloud, name)
-                    )
-                    continue
-                }
-                if (contents.isEmpty()) {
-                    viewModel.outputText(getString(R.string.main_share_empty, name))
-                    continue
-                }
-                folderNames.add(name)
-                for ((file, path) in contents) {
-                    if (!addSharedFile(file, file.uri, path)) {
-                        viewModel.outputText(getString(R.string.main_share_file_unopenable, file.name, name))
-                    }
-                }
-                continue
-            }
-            val file = DocumentFile.fromSingleUri(applicationContext, uri)
-            if (file == null || !addSharedFile(file, uri, "")) {
-                viewModel.outputText(getString(R.string.main_shared_file_unopenable))
-                continue
-            }
-        }
+        val folderNames = selection.directoryNames
         if (viewModel.files.isEmpty()) {
             viewModel.outputText(getString(R.string.main_no_shared_openable))
             return false
@@ -413,36 +382,6 @@ class MainActivity : AppCompatActivity() {
             resources.getQuantityString(R.plurals.main_sharing_from, count, count, from)
         )
         return true
-    }
-
-    // Appends one file to the pending selection, keeping files, fileStreams and filePaths index
-    // aligned -- MainViewModel pairs them by position, so a file added without its path entry
-    // would silently take the next file's folder. Returns false if the stream would not open.
-    private fun addSharedFile(file: DocumentFile, uri: Uri, path: String): Boolean {
-        val stream = try {
-            contentResolver.openInputStream(uri)
-        } catch (e: Exception) {
-            null
-        } ?: return false
-        viewModel.files.add(file)
-        viewModel.fileStreams.add(stream)
-        viewModel.filePaths.add(path)
-        return true
-    }
-
-    // For the log lines only: the folder's own name in quotes, however it was shared, falling back
-    // to a phrase that still reads as a sentence when no name can be got at.
-    private fun sharedFolderName(uri: Uri): String {
-        val name = if (uri.scheme == ContentResolver.SCHEME_FILE) {
-            uri.lastPathSegment
-        } else {
-            try {
-                DocumentFile.fromSingleUri(applicationContext, uri)?.name
-            } catch (e: Exception) {
-                null
-            } ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
-        }
-        return name?.takeIf { it.isNotBlank() }?.let { getString(R.string.main_quoted, it) } ?: getString(R.string.main_the_shared_dir)
     }
 
     // The share sheet hands us files; it does not hand us a decision. This used to call
@@ -1758,101 +1697,7 @@ class MainActivity : AppCompatActivity() {
         moreFiles: Boolean,
         answer: (FileConflictAnswer) -> Unit,
     ) {
-        val box = ForkDialog.box(this)
-        // Named when it is known: with several transfers running, "the other device" is no
-        // longer one device.
-        box.addView(
-            ForkDialog.heading(this, if (who.isEmpty()) getString(R.string.main_other_has_file) else getString(R.string.main_who_has_file, who))
-        )
-        box.addView(ForkDialog.spacer(this, 10))
-        box.addView(
-            TextView(this).apply {
-                text = if (identical) getString(R.string.main_already_identical, name)
-                        else getString(R.string.main_already_different, name)
-                setTextColor(ForkDialog.accent(this@MainActivity))
-                textSize = 15f
-            }
-        )
-
-        // The rename field, only used if Rename is chosen; pre-filled the way the desktop does.
-        val input = EditText(this).apply {
-            setText(suggestRename(name))
-            setTextColor(ForkDialog.accent(this@MainActivity))
-            setHintTextColor(ForkDialog.accent(this@MainActivity))
-            inputType = InputType.TYPE_CLASS_TEXT
-            visibility = View.GONE
-        }
-        box.addView(ForkDialog.spacer(this, 10))
-        box.addView(input)
-
-        // Offered only while files remain: on the last one it would be a control that does nothing.
-        // Said only when it is ticked, because it only matters then -- a repeated rename has no box
-        // to type in, so it becomes "keep both" with an automatic name.
-        val hint = ForkDialog.note(this, getString(R.string.main_rename_note)).apply {
-            visibility = View.GONE
-            setPadding(ForkDialog.dp(this@MainActivity, 34), 0, 0, 0)
-        }
-        val applyToAll = if (moreFiles) {
-            ForkDialog.checkbox(this, getString(R.string.main_apply_all)).also {
-                it.setOnCheckedChangeListener { _, checked ->
-                    hint.visibility = if (checked) View.VISIBLE else View.GONE
-                    // A rename that stands for every file names them itself, so there is nothing
-                    // to type; the box goes away again if the tick is taken back.
-                    if (checked) input.visibility = View.GONE
-                }
-                box.addView(ForkDialog.spacer(this, 4))
-                box.addView(it)
-                box.addView(hint)
-            }
-        } else {
-            null
-        }
-
-        val dialog = ForkDialog.wrap(this, box, cancelable = false)
-        var answered = false
-        val finish = { choice: FileConflictChoice ->
-            if (!answered) {
-                answered = true
-                dialog.dismiss()
-                answer(FileConflictAnswer(choice, applyToAll?.isChecked == true))
-            }
-        }
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            clipChildren = false
-            setPadding(0, ForkDialog.dp(this@MainActivity, 16), 0, 0)
-        }
-        val gap = { view: Button ->
-            view.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = ForkDialog.dp(this@MainActivity, 10) }
-            }
-        }
-        row.addView(gap(ForkDialog.pill(this, getString(R.string.main_skip)) { finish(FileConflictChoice.Skip) }))
-        // First tap reveals the name field, second tap sends it -- one dialog, no second window.
-        // Under "apply to all" there is no field: the name is derived per file, so one tap is all.
-        val renameButton = ForkDialog.pill(this, getString(R.string.main_rename)) {}
-        renameButton.setOnClickListener {
-            if (applyToAll?.isChecked == true) {
-                finish(FileConflictChoice.Rename(""))
-            } else if (input.visibility == View.GONE) {
-                input.visibility = View.VISIBLE
-                input.requestFocus()
-            } else {
-                finish(FileConflictChoice.Rename(input.text.toString().trim()))
-            }
-        }
-        row.addView(gap(renameButton))
-        // Destructive: it replaces the file on the other device, so it wears the delete red.
-        row.addView(
-            ForkDialog.pill(this, getString(R.string.main_overwrite), destructive = true) { finish(FileConflictChoice.Overwrite) }
-        )
-        box.addView(row)
-
-        dialog.show()
+        ConflictDialog.show(this, who, name, identical, moreFiles, answer)
     }
 
     // shared network mode, sending: ask for the password displayed on the receiving device
