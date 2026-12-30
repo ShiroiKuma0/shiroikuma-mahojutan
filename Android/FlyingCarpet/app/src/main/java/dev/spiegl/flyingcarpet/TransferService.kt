@@ -47,12 +47,8 @@ class TransferService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        val notification = build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        goForeground()
+        instance = this
         TransferFeed.progressBar.observeForever(observer)
         TransferFeed.totalProgressBar.observeForever(observer)
         TransferFeed.progressDetails.observeForever(observer)
@@ -62,9 +58,27 @@ class TransferService : Service() {
 
     // NOT_STICKY: a transfer that died with the process is gone; a revived service would only
     // put up a notification for nothing.
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    //
+    // Every startForegroundService() must be answered with startForeground(), also the one
+    // that reaches a service already created. And a transfer that ended before this ran is
+    // answered first and stopped after — see transferStopped().
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground()
+        if (!wanted) stopSelf()
+        return START_NOT_STICKY
+    }
+
+    private fun goForeground() {
+        val notification = build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         handler.removeCallbacksAndMessages(null)
         TransferFeed.progressBar.removeObserver(observer)
         TransferFeed.totalProgressBar.removeObserver(observer)
@@ -161,10 +175,20 @@ class TransferService : Service() {
         // transfer is on, hence the lock.
         private var active = 0
 
+        // Whether a transfer is running, read by the service itself on the main thread.
+        @Volatile
+        private var wanted = false
+
+        // The service once it has gone to the foreground; main thread only.
+        private var instance: TransferService? = null
+
+        private val main = Handler(Looper.getMainLooper())
+
         @Synchronized
         fun transferStarted(context: Context) {
             active++
             if (active > 1) return
+            wanted = true
             try {
                 context.startForegroundService(Intent(context, TransferService::class.java))
             } catch (e: Exception) {
@@ -179,7 +203,13 @@ class TransferService : Service() {
             if (active == 0) return
             active--
             if (active == 0) {
-                context.stopService(Intent(context, TransferService::class.java))
+                // Never stopService(): a transfer that fails within milliseconds — a refused
+                // hello — would stop the service before it had called startForeground(), and
+                // the system kills the app for that (ForegroundServiceDidNotStartInTimeException,
+                // twice on 白い熊's phone, 2026-12-22). The service stops itself instead: now if
+                // it is up, or in onStartCommand() once it is.
+                wanted = false
+                main.post { if (!wanted) instance?.stopSelf() }
             }
         }
     }

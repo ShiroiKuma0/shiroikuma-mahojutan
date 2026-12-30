@@ -798,7 +798,9 @@ class PairedController(
                         deviceId = caller.deviceId,
                         name = name,
                         os = caller.os.label,
-                        lastIp = socket.inetAddress?.hostAddress,
+                        // Never the tunnel's end: a caller on the cable arrives from this
+                        // phone's own loopback, which is no address to send to later.
+                        lastIp = reachableAddress(socket.inetAddress?.hostAddress),
                         lastSeen = System.currentTimeMillis() / 1000,
                         autoAccept = true,
                         receiveDir = receiveDirProvider()?.toString(),

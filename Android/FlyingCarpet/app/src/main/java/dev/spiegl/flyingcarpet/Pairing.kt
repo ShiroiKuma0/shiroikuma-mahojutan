@@ -208,6 +208,20 @@ fun clampName(name: String): String {
 }
 
 /**
+ * An address a paired device can be dialled at, or null. This phone's own loopback is never
+ * one: through the USB cable's tunnel the PC arrives from 127.0.0.1, and build +103 stored
+ * that as the PC's last address — the next send without the cable then dialled this phone's
+ * own listener, which answered that it did not know the caller (白い熊, 2026-12-22).
+ */
+fun reachableAddress(ip: String?): String? {
+    val address = ip?.trim().orEmpty()
+    if (address.isEmpty()) return null
+    val loopback = address.startsWith("127.") || address == "::1" ||
+        address == "0:0:0:0:0:0:0:1" || address.equals("localhost", ignoreCase = true)
+    return if (loopback) null else address
+}
+
+/**
  * One device we have paired with. [lastIp] is what makes an idle receiver cheap: a sender
  * tries it directly before broadcasting anything, and a unicast packet reaches a phone whose
  * Wi-Fi driver is filtering multicast and broadcast — which is the state a phone on a desk
@@ -268,7 +282,9 @@ data class PairedPeer(
                 key = o.optString("key"),
                 name = o.optString("name"),
                 os = o.optString("os", ""),
-                lastIp = o.optString("last_ip").takeIf { it.isNotEmpty() && it != "null" },
+                // Read through reachableAddress(), so a loopback address an earlier build
+                // stored is dropped the first time the store is read.
+                lastIp = reachableAddress(o.optString("last_ip").takeIf { it != "null" }),
                 lastSeen = o.optLong("last_seen", 0),
                 autoAccept = o.optBoolean("auto_accept", true),
                 receiveDir = o.optString("receive_dir")
@@ -502,6 +518,8 @@ class Pairing(context: Context) {
      * could grant itself unattended write access would make the setting worthless.
      */
     fun upsertPeer(peer: PairedPeer) {
+        @Suppress("NAME_SHADOWING")
+        val peer = peer.copy(lastIp = reachableAddress(peer.lastIp))
         val current = peers().toMutableList()
         val index = current.indexOfFirst { it.deviceId == peer.deviceId }
         if (index < 0) {
@@ -572,6 +590,7 @@ class Pairing(context: Context) {
 
     /** Records where a peer was last reached, so the next send can skip discovery entirely. */
     fun noteSeen(deviceId: String, ip: String) {
+        if (reachableAddress(ip) == null) return
         savePeers(
             peers().map {
                 if (it.deviceId == deviceId) {
