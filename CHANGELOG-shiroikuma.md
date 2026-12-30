@@ -13,6 +13,34 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+107 — 2026-12-30
+
+Built on upstream release 10.0.6, like `+105`. One build, an APK and a `.deb`; the `.deb` differs
+from `+105` only in its version. Contains the changes of `+106`, which was not released.
+
+### 白い熊 魔法絨毯
+
+- **A quick target no longer brings the whole app to the front.** A one-tap share to a chosen
+  paired device now shows a small dialog over the app it came from: this app's icon, the file
+  being sent, a progress ring, the amount sent, a speed graph, speed, time left, time elapsed,
+  the starting time, and whether the files go over the Wi-Fi or the USB cable. It needs a calling
+  app that uses the new entry — 白い熊 書類管理 from `1.7.5+2026-10-15.07-33.g93c33396+053` on.
+- **The dialog closes itself once the files are sent**, after showing a green tick for a moment. If
+  the transfer fails, it stays open and says why.
+- **“Continue in the background”** puts the dialog away and the transfer goes on; a tap on the
+  transfer's notification brings it back. A transfer that fails while the dialog is away is
+  reported by a notification of its own. **Cancel**, in red, stops the transfer.
+- **“That file is already there” is asked over the dialog too**, and the notification says when an
+  answer is awaited.
+- **The full screen stays the fallback**: for a target set to the hotspot route, a device that is
+  no longer paired, files another app must not have sent unasked, a missing local-network
+  permission, and while a hotspot or password-mode transfer is running.
+- **The entry for other apps**: activity action `shiroikuma.action.SEND_TO_DESTINATION`, with the
+  files and `shiroikuma.extra.SHARE_DESTINATION` as on an ordinary share. An app that still sends
+  an ordinary share gets the full screen, as before.
+- **Five new colours on the UI page**, under “Transfer lanes”: the dialog's ring, values, captions,
+  icons and frames.
+
 ## 10.0.6+105 — 2026-12-30
 
 Built on upstream release 10.0.6, like `+103`. One build, an APK and a `.deb`; the `.deb` differs

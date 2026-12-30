@@ -28,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+105`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+107`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -295,6 +295,11 @@ app's device picker (`shiroikuma.action.PICK_SHARE_DESTINATION`), where a paired
 are chosen once. A share that carries the answer back is sent to that device at once, with no sheet:
 over the USB cable when it is plugged in, otherwise over the network, or over a hotspot when that was
 chosen. If the device is no longer paired, the sheet opens and says so.
+
+Such a send does not even take you out of the app you are in. A small dialog appears over it with the
+progress, the speed, the time left and the route, and closes itself when the files are there. “Continue
+in the background” puts it away early, and the transfer's notification brings it back. (Over a hotspot
+the app still opens in full.)
 
 ---
 
