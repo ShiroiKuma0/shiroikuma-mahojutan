@@ -13,6 +13,36 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+105 — 2026-12-30
+
+Built on upstream release 10.0.6, like `+103`. One build, an APK and a `.deb`; the `.deb` differs
+from `+103` only in its version. Contains the changes of `+104`, which was not released.
+
+### 白い熊 魔法絨毯
+
+- **A quick target can name the paired device, and one tap sends.** Another app that keeps one-tap
+  share targets — 白い熊 書類管理 from `1.7.5+2026-10-15.07-33.g93c33396+052` on — can open this app's
+  new device picker while a target is set up. The picker lists every paired device under the route
+  toggle: “This network”, which uses the USB cable when it is plugged in, or “Hotspot”. A share
+  through such a target goes to that device at once, without the device sheet. A share that names
+  no device shows the sheet as before.
+- **The sheet stays the fallback.** If the device is no longer paired, or the shared files are ones
+  another app must not have sent unasked (a `file://` address, or this app's own data), the sheet
+  opens and the log says why.
+- **The cable is waited for.** When the phone is connected to a computer by USB, a quick target
+  gives the PC up to 4.5 seconds to report the cable before it falls back to Wi-Fi.
+- **The picker for other apps**: activity action `shiroikuma.action.PICK_SHARE_DESTINATION`, result
+  extras `shiroikuma.extra.SHARE_DESTINATION` (opaque, to be put on the share as it is) and
+  `shiroikuma.extra.SHARE_DESTINATION_LABEL`.
+- **Reopening the app from Recents no longer repeats the share it was started with.**
+- **A share that arrives while a hotspot or password-mode transfer runs is refused**, with a line in
+  the log. It used to replace the list of files that the running transfer was reading.
+- **Fixed: after a transfer over the USB cable, a send without the cable could go to the phone
+  itself.** The PC's last address was stored as the cable tunnel's own `127.0.0.1`. Such an address
+  is no longer stored, and one already stored is dropped.
+- **Fixed: the app could be killed when a transfer failed at once.** The foreground service was
+  stopped before it had finished starting, which Android punishes by ending the app.
+
 ## 10.0.6+103 — 2026-12-16
 
 Built on upstream release 10.0.6, like `+102`. One build, an APK and a `.deb`; the `.deb` differs
