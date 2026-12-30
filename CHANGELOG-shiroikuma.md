@@ -13,6 +13,29 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+108 — 2026-12-30
+
+Built on upstream release 10.0.6, like `+107`. One build, an APK and a `.deb`; the `.deb` differs
+from `+107` only in its version. All changes are in the Android app, when it sends.
+
+### 白い熊 魔法絨毯
+
+- **A file whose size the other app does not report is no longer sent as an empty one.** An app that
+  shares a file may leave its size out. Such a file arrived with 0 bytes, and both devices said
+  “Transfer complete”. The size is now taken from the opened file itself. This holds for shares,
+  quick targets, picked files and directories, and a transfer restarted from the narrow-channel
+  dialog.
+- **If the size cannot be found at all, the file is not sent, and the app says so.** A file that is
+  truly empty is still sent as an empty file.
+- **A file that ends before its announced size now fails the transfer.** Before, the other device
+  kept the cut-off file under its real name, and both sides reported success. The files after it in
+  the same transfer are not sent either.
+- **A quick target that had to leave out one of several files says so.** Its dialog stays open with
+  the reason, instead of showing the green tick and closing; with the dialog put away, a
+  notification says it.
+- **A picked file that will not open** is reported in the log also where opening it used to crash
+  the app.
+
 ## 10.0.6+107 — 2026-12-30
 
 Built on upstream release 10.0.6, like `+105`. One build, an APK and a `.deb`; the `.deb` differs
