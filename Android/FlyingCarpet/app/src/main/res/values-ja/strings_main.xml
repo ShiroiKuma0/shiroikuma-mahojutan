@@ -199,6 +199,7 @@
     <string name="main_sending_took">送信にかかった時間: %1$s</string>
     <string name="main_share_empty">%1$s は空なので、無視します。</string>
     <string name="main_share_file_unopenable">%2$s の「%1$s」を開けなかったため、無視します。</string>
+    <string name="main_size_unknown">「%1$s」は送信しませんでした。共有元のアプリからファイルサイズを取得できません。</string>
     <string name="main_share_unreadable_access">%1$s を読み込めなかったため、無視します。Android の設定でこのアプリに「すべてのファイルへのアクセス」を許可するか、「送るディレクトリ」でディレクトリを送ってください。</string>
     <string name="main_share_unreadable_cloud">%1$s を読み込めなかったため、無視します。送れるのはこの端末のストレージ上のディレクトリだけで、クラウドアプリのものは送れません。</string>
     <string name="main_shared_file_unopenable">共有されたファイルを開けなかったため、無視します。</string>

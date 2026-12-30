@@ -328,7 +328,7 @@ fun TransferLane.readPairedOffer(): PairedOffer {
 suspend fun TransferLane.exchangePairedOffer(session: PairedSession) {
     withContext(Dispatchers.IO) {
         if (session.sending) {
-            val total = files.sumOf { it.length() }
+            val total = files.sumOf { it.size }
             writePairedOffer(
                 PairedOffer(
                     request = session.request,

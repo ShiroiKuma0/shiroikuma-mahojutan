@@ -11,7 +11,7 @@ import java.io.InputStream
  * paired by position, so they are only ever added to together.
  */
 class SharedSelection private constructor() {
-    val files = mutableListOf<DocumentFile>()
+    val files = mutableListOf<FileToSend>()
     val streams = mutableListOf<InputStream>()
     val paths = mutableListOf<String>()
 
@@ -20,13 +20,9 @@ class SharedSelection private constructor() {
 
     fun close() = streams.forEach { runCatching { it.close() } }
 
-    // Returns false if the stream would not open.
-    private fun add(context: Context, file: DocumentFile, uri: Uri, path: String): Boolean {
-        val stream = try {
-            context.contentResolver.openInputStream(uri)
-        } catch (e: Exception) {
-            null
-        } ?: return false
+    // Returns false if the file would not open; throws UnknownSizeException.
+    private fun add(context: Context, document: DocumentFile, path: String): Boolean {
+        val (file, stream) = openToSend(context, document) ?: return false
         files.add(file)
         streams.add(stream)
         paths.add(path)
@@ -59,15 +55,23 @@ class SharedSelection private constructor() {
                     }
                     selection.directoryNames.add(name)
                     for ((file, path) in contents) {
-                        if (!selection.add(app, file, file.uri, path)) {
-                            say(str(R.string.main_share_file_unopenable, file.name, name))
+                        try {
+                            if (!selection.add(app, file, path)) {
+                                say(str(R.string.main_share_file_unopenable, file.name, name))
+                            }
+                        } catch (e: UnknownSizeException) {
+                            say(e.message.orEmpty())
                         }
                     }
                     continue
                 }
                 val file = DocumentFile.fromSingleUri(app, uri)
-                if (file == null || !selection.add(app, file, uri, "")) {
-                    say(str(R.string.main_shared_file_unopenable))
+                try {
+                    if (file == null || !selection.add(app, file, "")) {
+                        say(str(R.string.main_shared_file_unopenable))
+                    }
+                } catch (e: UnknownSizeException) {
+                    say(e.message.orEmpty())
                 }
             }
             return selection

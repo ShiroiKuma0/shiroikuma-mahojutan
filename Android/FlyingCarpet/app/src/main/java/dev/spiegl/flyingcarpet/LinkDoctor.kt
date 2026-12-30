@@ -8,7 +8,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.MutableLiveData
@@ -216,7 +215,7 @@ data class ControlReply(val answered: Boolean, val ok: Boolean, val error: Strin
 /** Whom a pass through the dialog is about: a device, and the transfer with it if one runs. */
 class LinkSubject(val peer: PairedPeer, val lane: PairedLane?) {
     // What a restart needs, taken before the lane is cancelled and its streams are closed.
-    val files: List<DocumentFile> = lane?.files?.toList().orEmpty()
+    val files: List<FileToSend> = lane?.files?.toList().orEmpty()
     val paths: List<String> = lane?.filePaths?.toList().orEmpty()
     val name: String get() = peer.displayName
     /** Which way the transfer runs; null when there is none. */

@@ -6,7 +6,6 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.PowerManager
 import android.util.Log
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.MutableLiveData
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +120,7 @@ class PairedLane(
     override lateinit var mode: Mode
     override var connectionMode: ConnectionMode = ConnectionMode.SharedNetwork
     override lateinit var psk: ByteArray
-    override var files: MutableList<DocumentFile> = mutableListOf()
+    override var files: MutableList<FileToSend> = mutableListOf()
     override var fileStreams: MutableList<InputStream> = mutableListOf()
     override var filePaths: MutableList<String> = mutableListOf()
     override lateinit var receiveDir: Uri

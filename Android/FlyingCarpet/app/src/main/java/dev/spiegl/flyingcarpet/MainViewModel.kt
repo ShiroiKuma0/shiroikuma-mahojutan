@@ -227,7 +227,7 @@ class MainViewModel(private val application: Application) :
     // usable there (fork, 白い熊 2026-08-07): BLE carries the transfer password when no hotspot
     // credentials need negotiating.
     override var connectionMode: ConnectionMode = ConnectionMode.SharedNetwork
-    override var files: MutableList<DocumentFile> = mutableListOf()
+    override var files: MutableList<FileToSend> = mutableListOf()
     override var fileStreams: MutableList<InputStream> = mutableListOf()
     override var filePaths: MutableList<String> = mutableListOf() // paths relative to root directory peer is sending to
     override lateinit var receiveDir: Uri

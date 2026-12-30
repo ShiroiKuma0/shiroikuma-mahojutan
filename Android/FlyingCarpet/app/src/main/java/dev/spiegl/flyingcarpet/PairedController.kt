@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.IntentFilter
 import android.net.Uri
 import android.util.Log
-import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -898,21 +897,22 @@ class PairedController(
      * dialog's "Restart the transfer". The streams of the cut transfer are closed and half
      * read, so each file is opened afresh; the selection on the main screen is not touched.
      */
-    fun sendAgain(peer: PairedPeer, files: List<DocumentFile>, paths: List<String>) {
+    fun sendAgain(peer: PairedPeer, files: List<FileToSend>, paths: List<String>) {
+        val reopened = mutableListOf<FileToSend>()
         val streams = mutableListOf<java.io.InputStream>()
         try {
             for (file in files) {
-                streams.add(
-                    app.contentResolver.openInputStream(file.uri)
-                        ?: throw Exception(str(R.string.pair_ctl_cannot_reopen, file.name ?: str(R.string.pair_arrival_a_file)))
-                )
+                val (again, stream) = openToSend(app, file.document)
+                    ?: throw Exception(str(R.string.pair_ctl_cannot_reopen, file.name ?: str(R.string.pair_arrival_a_file)))
+                reopened.add(again)
+                streams.add(stream)
             }
         } catch (e: Exception) {
             streams.forEach { runCatching { it.close() } }
             viewModel.outputText(str(R.string.pair_ctl_restart_failed, e.message.orEmpty()))
             return
         }
-        startSend(peer, files.toMutableList(), streams, paths.toMutableList()) { }
+        startSend(peer, reopened, streams, paths.toMutableList()) { }
     }
 
     /**
@@ -932,7 +932,7 @@ class PairedController(
 
     private fun startSend(
         peer: PairedPeer,
-        files: MutableList<DocumentFile>,
+        files: MutableList<FileToSend>,
         streams: MutableList<java.io.InputStream>,
         paths: MutableList<String>,
         awaitCable: Boolean = false,

@@ -34,7 +34,7 @@ interface TransferLane {
     var mode: Mode
     var connectionMode: ConnectionMode
     var psk: ByteArray
-    var files: MutableList<DocumentFile>
+    var files: MutableList<FileToSend>
     var fileStreams: MutableList<InputStream>
     var filePaths: MutableList<String>
     var receiveDir: Uri
@@ -131,7 +131,7 @@ suspend fun TransferLane.runProtocol() {
         }
 
         // sizes are all known here, so the overall bar can be byte-accurate when sending
-        totals = Totals(fileStreams.size, files.sumOf { it.length() })
+        totals = Totals(fileStreams.size, files.sumOf { it.size })
         // No "apply to all" carried in from a previous transfer.
         conflictRule = null
         // send files

@@ -61,6 +61,9 @@ class QuickSend private constructor(private val app: Application, val peer: Pair
     var failure = ""
         private set
 
+    /** Why a file of the share was left out of the transfer; empty if none was. */
+    private var leftOut = ""
+
     /** Whether a dialog is showing this send. */
     private var watched = false
 
@@ -88,7 +91,7 @@ class QuickSend private constructor(private val app: Application, val peer: Pair
             val selection = withContext(Dispatchers.IO) {
                 try {
                     SharedSelection.load(app, uris) { trouble = it; model.outputText(it) }.also { loaded ->
-                        val size = loaded.files.sumOf { it.length() }
+                        val size = loaded.files.sumOf { it.size }
                         val fileNames = loaded.files.map { it.name ?: str(R.string.main_unnamed) }
                         main.post { totalBytes = size; names = fileNames }
                     }
@@ -105,6 +108,7 @@ class QuickSend private constructor(private val app: Application, val peer: Pair
                 }
                 // The lane takes the streams over from here, and closes them.
                 else -> {
+                    leftOut = trouble
                     model.files = selection.files
                     model.fileStreams = selection.streams
                     model.filePaths = selection.paths
@@ -146,6 +150,8 @@ class QuickSend private constructor(private val app: Application, val peer: Pair
     private fun laneOver(ended: PairedLane) {
         question.value = null
         when {
+            // The rest arrived, but a green tick would say that everything did.
+            ended.completed && leftOut.isNotEmpty() -> fail(leftOut)
             ended.completed -> settle(Phase.DONE)
             ended.cancelled -> settle(Phase.CANCELLED)
             else -> fail(ended.failure.orEmpty())

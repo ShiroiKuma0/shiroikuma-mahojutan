@@ -166,21 +166,17 @@ class MainActivity : AppCompatActivity() {
             }
             for (uri in uris) {
                 val file = DocumentFile.fromSingleUri(applicationContext, uri)
-                if (file != null) {
-                    viewModel.files.add(file)
-                } else {
+                if (file == null) {
                     viewModel.outputText(getString(R.string.main_could_not_open_file))
                     viewModel.cleanUpTransfer()
                     return@registerForActivityResult
                 }
-                val stream = applicationContext.contentResolver.openInputStream(uri)
-                if (stream != null) {
-                    viewModel.fileStreams.add(stream)
-                } else {
-                    viewModel.outputText(getString(R.string.main_could_not_open_stream))
-                    viewModel.cleanUpTransfer()
-                    return@registerForActivityResult
-                }
+                if (!addToSelection(file, "")) return@registerForActivityResult
+            }
+            // Every one of them was left out, and the log says why.
+            if (viewModel.files.isEmpty()) {
+                viewModel.cleanUpTransfer()
+                return@registerForActivityResult
             }
 
             // Fork: a device was tapped in the Devices sheet, so these files go straight to
@@ -450,7 +446,7 @@ class MainActivity : AppCompatActivity() {
             activity = this,
             controller = pairedController,
             fileNames = viewModel.files.map { it.name ?: getString(R.string.main_unnamed) },
-            totalBytes = viewModel.files.sumOf { it.length() },
+            totalBytes = viewModel.files.sumOf { it.size },
             onSendTo = { peer, overHotspot -> sendShared(peer, overHotspot) },
             onClassic = { mode ->
                 // Exactly what pressing the send button used to do, with the mode chosen here
@@ -544,6 +540,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
+     * Opens a picked file into the selection. One whose size cannot be found is left out, and the
+     * log says so; one that will not open ends the selection: false, already cleaned up.
+     */
+    private fun addToSelection(document: DocumentFile, path: String): Boolean {
+        val (file, stream) = try {
+            openToSend(applicationContext, document)
+        } catch (e: UnknownSizeException) {
+            viewModel.outputText(e.message.orEmpty())
+            return true
+        } ?: run {
+            viewModel.outputText(getString(R.string.main_could_not_open_stream))
+            viewModel.cleanUpTransfer()
+            return false
+        }
+        viewModel.files.add(file)
+        viewModel.fileStreams.add(stream)
+        viewModel.filePaths.add(path)
+        return true
+    }
+
+    /**
      * Loads a picked folder as the selection to send: every file under it, each with its
      * path relative to the folder's parent. False when it could not be, with the reason
      * already in the log and the transfer already cleaned up. The classic send-folder button
@@ -562,21 +579,11 @@ class MainActivity : AppCompatActivity() {
         // folder and puts the files inside it
         val filesAndPaths = getFilesInDir(dir, dir.name ?: "")
         for (fileAndPath in filesAndPaths) {
-            val file = fileAndPath.first
-            val path = fileAndPath.second
-            viewModel.files.add(file)
-            viewModel.filePaths.add(path)
-            val stream = applicationContext.contentResolver.openInputStream(file.uri)
-            if (stream != null) {
-                viewModel.fileStreams.add(stream)
-            } else {
-                viewModel.outputText(getString(R.string.main_could_not_open_stream))
-                viewModel.cleanUpTransfer()
-                return false
-            }
+            if (!addToSelection(fileAndPath.first, fileAndPath.second)) return false
         }
         if (viewModel.files.isEmpty()) {
-            viewModel.outputText(getString(R.string.main_dir_empty))
+            // Otherwise all were left out, and the log says why.
+            if (filesAndPaths.isEmpty()) viewModel.outputText(getString(R.string.main_dir_empty))
             viewModel.cleanUpTransfer()
             return false
         }

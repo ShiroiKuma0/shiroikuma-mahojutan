@@ -200,6 +200,7 @@
     <string name="main_sending_took">Sending took %1$s</string>
     <string name="main_share_empty">%1$s is empty, ignoring it.</string>
     <string name="main_share_file_unopenable">Could not open “%1$s” in %2$s, ignoring it.</string>
+    <string name="main_size_unknown">“%1$s” was not sent: the app it comes from does not say how large it is.</string>
     <string name="main_share_unreadable_access">Could not read %1$s, ignoring it. Give this app All-Files-Access in Android’s settings, or send the directory with “Directory to send”.</string>
     <string name="main_share_unreadable_cloud">Could not read %1$s, ignoring it. Only a directory on this device’s own storage can be sent; one held by a cloud app cannot.</string>
     <string name="main_shared_file_unopenable">Could not open a shared file, ignoring it.</string>

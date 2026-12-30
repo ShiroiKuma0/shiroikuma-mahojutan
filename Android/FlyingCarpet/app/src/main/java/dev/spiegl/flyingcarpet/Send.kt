@@ -1,6 +1,5 @@
 package dev.spiegl.flyingcarpet
 
-import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
@@ -9,13 +8,13 @@ import java.nio.ByteBuffer
 // v10+: file contents are protected by the Noise transport (see Noise.kt), which wraps the
 // whole connection, so chunks are sent as raw bytes here — no application-level encryption.
 suspend fun TransferLane.sendFile(
-    file: DocumentFile,
+    file: FileToSend,
     fileStream: InputStream,
     filePath: String,
     moreFiles: Boolean,
 ) {
     val start = System.currentTimeMillis()
-    outputText(str(R.string.main_file_size, makeSizeReadable(file.length())))
+    outputText(str(R.string.main_file_size, makeSizeReadable(file.size)))
     val wireName = sendFileDetails(file, filePath)
     if (peerIsFork) {
         // Fork-only (version-guarded in confirmVersion): the other device says what it has, and
@@ -35,10 +34,10 @@ suspend fun TransferLane.sendFile(
             return
         }
     }
-    var bytesLeft = file.length()
+    var bytesLeft = file.size
     val buffer = ByteArray(chunkSize)
-    progressDetailsMut.postValue(progressDetails(0, file.length(), 0.0))
-    totals?.snapshot(0, file.length())?.let { (pct, text) ->
+    progressDetailsMut.postValue(progressDetails(0, file.size, 0.0))
+    totals?.snapshot(0, file.size)?.let { (pct, text) ->
         totalProgressBarMut.postValue(pct)
         progressTotalDetailsMut.postValue(text)
     }
@@ -56,22 +55,23 @@ suspend fun TransferLane.sendFile(
             fileStream.read(buffer)
         }
         if (bytesRead == -1) {
-            outputText(str(R.string.main_unexpected_eof))
-            break
+            // Not a break: the end-of-file marker below would make the peer keep the stump under
+            // the real name, and both sides would call it complete.
+            throw Exception(str(R.string.main_unexpected_eof))
         }
 
         bytesLeft -= bytesRead
         sendChunk(buffer.sliceArray(0 until bytesRead))
-        val percentDone = ((file.length() - bytesLeft).toDouble() / file.length()) * 100
+        val percentDone = ((file.size - bytesLeft).toDouble() / file.size) * 100
         progressBarMut.postValue(percentDone.toInt())
         val now = System.currentTimeMillis()
         if (now - lastDetails >= 250) {
             lastDetails = now
-            val done = file.length() - bytesLeft
+            val done = file.size - bytesLeft
             val (dataLine, clockLine) = progressDetailsParts(
-                done, file.length(), (now - transferStart) / 1000.0, rateWindow.sample(done))
+                done, file.size, (now - transferStart) / 1000.0, rateWindow.sample(done))
             progressDetailsMut.postValue("$dataLine\n$clockLine")
-            totals?.snapshot(done, file.length())?.let { (pct, text) ->
+            totals?.snapshot(done, file.size)?.let { (pct, text) ->
                 totalProgressBarMut.postValue(pct)
                 progressTotalDetailsMut.postValue(text)
             }
@@ -85,7 +85,7 @@ suspend fun TransferLane.sendFile(
     progressBarMut.postValue(100)
 
     totals?.let { t ->
-        t.bytesDone += file.length()
+        t.bytesDone += file.size
         val (pct, text) = t.snapshot(0, 0)
         totalProgressBarMut.postValue(pct)
         progressTotalDetailsMut.postValue(text)
@@ -101,10 +101,10 @@ suspend fun TransferLane.sendFile(
     // not belong in a transfer time. Matches core/src/{sending,receiving}.rs.
     val seconds = (end - transferStart) / 1000.0
     outputText(str(R.string.main_sending_took, formatTime(seconds)))
-    val megabits = 8 * (file.length() / 1_000_000.0)
+    val megabits = 8 * (file.size / 1_000_000.0)
     val mbps = megabits / ((end - transferStart) / 1000.0)
     // MB/s first; see the matching line in core/src/receiving.rs.
-    val mbytesPerSec = (file.length() / 1_000_000.0) / ((end - transferStart) / 1000.0)
+    val mbytesPerSec = (file.size / 1_000_000.0) / ((end - transferStart) / 1000.0)
     outputText(str(R.string.main_speed, mbytesPerSec, mbps))
 
     // write double confirmation
@@ -123,7 +123,7 @@ private fun TransferLane.sendChunk(chunk: ByteArray) {
  *  that is the folder part, empty for individually picked files. Handing it back is the only way
  *  the conflict question can name the file the peer is actually talking about (白い熊, 2026-08-09:
  *  the dialog asked about "" and offered to rename it to " (copy)"). */
-private fun TransferLane.sendFileDetails(file: DocumentFile, path: String): String {
+private fun TransferLane.sendFileDetails(file: FileToSend, path: String): String {
     // send size of filename
     if (file.name == null) {
         throw Exception(str(R.string.main_err_no_filename))
@@ -137,7 +137,7 @@ private fun TransferLane.sendFileDetails(file: DocumentFile, path: String): Stri
     // send filename
     outputStream.write(filenameBytes)
     // send file size
-    outputStream.write(longToBigEndianBytes(file.length()))
+    outputStream.write(longToBigEndianBytes(file.size))
     return fullPath
 }
 
@@ -153,7 +153,7 @@ private fun TransferLane.sendFileDetails(file: DocumentFile, path: String): Stri
  * still understands every file of the transfer.
  */
 private suspend fun TransferLane.resolveConflictSending(
-    file: DocumentFile,
+    file: FileToSend,
     filePath: String,
     moreFiles: Boolean,
 ): String? {
@@ -213,7 +213,7 @@ private suspend fun TransferLane.resolveConflictSending(
     }
 }
 
-private fun TransferLane.checkForFileSending(file: DocumentFile): Boolean {
+private fun TransferLane.checkForFileSending(file: FileToSend): Boolean {
     // we've sent the file details already, so need to wait for receiving end to tell us if they
     // have a file by that name and size. if so, hash and send. if not, proceed with transfer.
     val hasFileBytes = readNBytes(8, inputStream)
