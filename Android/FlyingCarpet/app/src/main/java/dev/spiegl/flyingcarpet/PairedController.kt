@@ -2,6 +2,7 @@ package dev.spiegl.flyingcarpet
 
 import android.app.Application
 import android.content.Context
+import android.content.IntentFilter
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
@@ -11,8 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Socket
 
 // Fork: the app-level half of paired devices — what runs, when, and who decides.
@@ -874,7 +877,7 @@ class PairedController(
      * address is stale — DHCP moved the peer — the failure is indistinguishable from the
      * device being off, so a failed connect looks again rather than giving up.
      */
-    fun sendTo(peer: PairedPeer, onFinished: () -> Unit) {
+    fun sendTo(peer: PairedPeer, awaitCable: Boolean = false, onFinished: () -> Unit) {
         // The selection moves into the lane, and the ViewModel gets fresh, empty lists: the
         // next pick must not reach into a transfer that is already running.
         val files = viewModel.files
@@ -883,7 +886,7 @@ class PairedController(
         viewModel.files = mutableListOf()
         viewModel.fileStreams = mutableListOf()
         viewModel.filePaths = mutableListOf()
-        startSend(peer, files, streams, paths, onFinished)
+        startSend(peer, files, streams, paths, awaitCable, onFinished)
     }
 
     /**
@@ -908,11 +911,27 @@ class PairedController(
         startSend(peer, files.toMutableList(), streams, paths.toMutableList()) { }
     }
 
+    /**
+     * A quick target sends the instant the app opens, before the desktop's next three-second
+     * request could say that this phone is on its cable, and would take the Wi-Fi beside a
+     * plugged-in cable. So while a computer is on the USB port, give that request time to come.
+     */
+    private suspend fun awaitCable(peer: PairedPeer) {
+        if (Cable.isOn(peer.deviceId) || PeerOs.fromLabel(peer.os) != PeerOs.LINUX) return
+        // Sticky, so a null receiver only reads the present state. False on a plain charger.
+        val usb = app.registerReceiver(null, IntentFilter("android.hardware.usb.action.USB_STATE"))
+        if (usb?.getBooleanExtra("connected", false) != true) return
+        withTimeoutOrNull(4_500L) {
+            while (!Cable.isOn(peer.deviceId)) delay(100L)
+        }
+    }
+
     private fun startSend(
         peer: PairedPeer,
         files: MutableList<DocumentFile>,
         streams: MutableList<java.io.InputStream>,
         paths: MutableList<String>,
+        awaitCable: Boolean = false,
         onFinished: () -> Unit,
     ) {
         val key = pairing.keyFor(peer.deviceId)
@@ -971,6 +990,7 @@ class PairedController(
                 // The cable first, while the desktop says this phone hangs on it: no access
                 // point in the way. Falls through to Wi-Fi when the tunnel does not answer.
                 var connected = false
+                if (awaitCable) awaitCable(peer)
                 if (Cable.isOn(peer.deviceId)) {
                     lane.outputText(str(R.string.pair_cable_using))
                     connected = lane.connectToPairedPeer(LOOPBACK, CABLE_PHONE_PORT)

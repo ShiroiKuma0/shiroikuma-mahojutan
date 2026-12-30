@@ -149,7 +149,7 @@ object SendSheet {
      * a device will do. Built by hand rather than from a MaterialButtonToggleGroup so it wears
      * the same pill as everything else on this sheet.
      */
-    private fun routeToggle(
+    fun routeToggle(
         context: android.content.Context,
         overHotspot: Boolean,
         onChange: (Boolean) -> Unit,

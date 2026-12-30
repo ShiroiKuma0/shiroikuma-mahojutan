@@ -290,6 +290,12 @@ the first `read()` fails. So the app asks the kernel instead, `fstat`s the descr
 itself opened, and expands the directory into its contents before a byte moves. Share a directory and the
 whole tree is recreated on the other device, exactly as if you had picked it in the app.
 
+**A quick target can name the device itself.** An app that keeps one-tap share targets can open this
+app's device picker (`shiroikuma.action.PICK_SHARE_DESTINATION`), where a paired device and its route
+are chosen once. A share that carries the answer back is sent to that device at once, with no sheet:
+over the USB cable when it is plugged in, otherwise over the network, or over a hotspot when that was
+chosen. If the device is no longer paired, the sheet opens and says so.
+
 ---
 
 ## 📡 Bluetooth, on a phone with a Japanese name

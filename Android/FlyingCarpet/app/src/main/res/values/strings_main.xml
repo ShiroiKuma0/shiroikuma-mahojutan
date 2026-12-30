@@ -252,4 +252,12 @@
     <string name="main_wfd_up">Wi-Fi Direct hotspot up on %1$s.</string>
     <string name="main_who_has_file">%1$s already has this file</string>
     <string name="main_will_wait">This device will wait until the other device is ready.</string>
+    <string name="main_dest_title">Send to which device?</string>
+    <string name="main_dest_none">No device is paired yet. Pair one in 白い熊 魔法絨毯 first.</string>
+    <string name="main_dest_note">The quick target will send to this device at once, without asking.</string>
+    <string name="main_dest_network">Through the USB cable when it is plugged in, otherwise over this network.</string>
+    <string name="main_dest_hotspot">Both devices leave their network for the transfer, and the other device needs a tap too.</string>
+    <string name="main_dest_gone">The device chosen for this quick target is no longer paired here. Choose one from the list, or pick it again in the quick target.</string>
+    <string name="main_dest_ask">These files cannot be sent without asking. Choose the device from the list.</string>
+    <string name="main_dest_busy">A transfer is already running, so the shared files were not taken. Share them again once it has finished.</string>
 </resources>

@@ -248,4 +248,12 @@
     <string name="main_wfd_up">Wi-Fi Direct ホットスポットを %1$s で起動しました。</string>
     <string name="main_who_has_file">%1$s にはこのファイルがすでにあります</string>
     <string name="main_will_wait">相手の端末の準備ができるまで、この端末は待機します。</string>
+    <string name="main_dest_title">どの端末に送りますか？</string>
+    <string name="main_dest_none">ペアリング済みの端末がありません。先に白い熊 魔法絨毯でペアリングしてください。</string>
+    <string name="main_dest_note">このクイック送り先は、確認なしですぐにこの端末へ送ります。</string>
+    <string name="main_dest_network">USBケーブルがつながっていればケーブルで、なければこのネットワークで送ります。</string>
+    <string name="main_dest_hotspot">転送中は両方の端末がネットワークから切断され、相手の端末でもタップが必要です。</string>
+    <string name="main_dest_gone">このクイック送り先に設定した端末は、ペアリングが解除されています。一覧から選ぶか、クイック送り先で端末を選び直してください。</string>
+    <string name="main_dest_ask">これらのファイルは確認なしでは送れません。一覧から端末を選んでください。</string>
+    <string name="main_dest_busy">転送中のため、共有されたファイルは受け付けませんでした。終わってからもう一度共有してください。</string>
 </resources>

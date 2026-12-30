@@ -21,4 +21,12 @@
     <!-- 白い熊 魔法絨毯 UI customization page. The same rule: nothing but what the platform
          draws first. Its text fields, sliders, switches and pills are coloured in code. -->
     <style name="Theme.FlyingCarpet.Settings" parent="Theme.FlyingCarpet" />
+    <!-- The device picker other apps open: only its dialog is seen, over the app that asked. -->
+    <style name="Theme.FlyingCarpet.Picker" parent="Theme.FlyingCarpet">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

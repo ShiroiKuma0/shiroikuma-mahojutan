@@ -119,6 +119,18 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Fork: another app's quick target picks one of the paired devices here, and later names it
+             on its share — the contract is in ShareDestination.kt. -->
+        <activity
+            android:name="dev.spiegl.flyingcarpet.DestinationPickerActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.FlyingCarpet.Picker">
+            <intent-filter>
+                <action android:name="shiroikuma.action.PICK_SHARE_DESTINATION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="dev.spiegl.flyingcarpet.SettingsActivity"
             android:exported="false"

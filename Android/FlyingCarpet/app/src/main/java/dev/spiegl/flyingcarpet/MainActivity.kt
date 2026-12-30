@@ -110,6 +110,9 @@ class MainActivity : AppCompatActivity() {
     // Files arrived from the share sheet and have not been sent yet. While this is set the send
     // button confirms that selection instead of opening the picker over the top of it.
     private var sharedSelectionPending = false
+
+    // Fork: the device and route a quick target named for the pending shared selection.
+    private var sharedDestination: ShareDestination? = null
     private lateinit var peerGroup: MaterialButtonToggleGroup
     private lateinit var peerInstruction: TextView
     private lateinit var connectionGroup: MaterialButtonToggleGroup
@@ -332,6 +335,24 @@ class MainActivity : AppCompatActivity() {
         }
         // Consume it either way, so a rotation or a return to the app does not re-fire the share.
         intent.action = null
+        // The selection below replaces the one a hotspot or password-mode transfer is reading.
+        if (viewModel.transferIsRunning || TransferLanes.primaryRunning) {
+            viewModel.outputText(getString(R.string.main_dest_busy))
+            return false
+        }
+        // Fork: a quick target may have named the device already (ShareDestination.kt).
+        sharedDestination = null
+        val named = intent.getStringExtra(ShareDestination.EXTRA_DESTINATION)
+        if (!named.isNullOrEmpty()) {
+            val destination = ShareDestination.parse(named)
+            when {
+                destination?.let { pairedController.pairing.keyFor(it.deviceId) } == null ->
+                    viewModel.outputText(getString(R.string.main_dest_gone))
+                uris.any { !ShareDestination.maySendUnasked(it, packageName) } ->
+                    viewModel.outputText(getString(R.string.main_dest_ask))
+                else -> sharedDestination = destination
+            }
+        }
         if (uris.isEmpty()) {
             viewModel.outputText(getString(R.string.main_nothing_shared))
             return false
@@ -443,7 +464,37 @@ class MainActivity : AppCompatActivity() {
                 viewModel.outputText(getString(R.string.main_grant_then_send))
                 return@post
             }
+            // Taken once: whatever happens next, this share is never sent a second time.
+            val destination = sharedDestination
+            sharedDestination = null
+            val peer = destination?.let { pairedController.pairing.findPeer(it.deviceId) }
+            // A hotspot cannot start while lanes run; the sheet then offers the network instead.
+            if (sharedSelectionPending && peer != null &&
+                !(destination.overHotspot && lanesBlockSingleSlot())
+            ) {
+                sendShared(peer, destination.overHotspot, awaitCable = true)
+                return@post
+            }
             showSendSheet()
+        }
+    }
+
+    /**
+     * Sends the shared selection to a paired device. The files are already in hand, so neither
+     * route needs a picker. Only the hotspot route takes the screen; a send over this network is
+     * a lane and leaves it free.
+     */
+    private fun sendShared(peer: PairedPeer, overHotspot: Boolean, awaitCable: Boolean = false) {
+        sharedSelectionPending = false
+        if (overHotspot) {
+            if (!lanesBlockSingleSlot()) {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                toggleUI(false)
+                pairedController.overHotspot(peer, sending = true, receiveDir = null) { }
+            }
+        } else {
+            pairedController.sendTo(peer, awaitCable) { }
+            refreshStartLabel()
         }
     }
 
@@ -461,22 +512,7 @@ class MainActivity : AppCompatActivity() {
             controller = pairedController,
             fileNames = viewModel.files.map { it.name ?: getString(R.string.main_unnamed) },
             totalBytes = viewModel.files.sumOf { it.length() },
-            onSendTo = { peer, overHotspot ->
-                sharedSelectionPending = false
-                // The files are already in hand, so neither route needs a picker: this is the
-                // one tap the whole sheet exists for. Only the hotspot route takes the screen;
-                // a send over this network is a lane and leaves it free.
-                if (overHotspot) {
-                    if (!lanesBlockSingleSlot()) {
-                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-                        toggleUI(false)
-                        pairedController.overHotspot(peer, sending = true, receiveDir = null) { }
-                    }
-                } else {
-                    pairedController.sendTo(peer) { }
-                    refreshStartLabel()
-                }
-            },
+            onSendTo = { peer, overHotspot -> sendShared(peer, overHotspot) },
             onClassic = { mode ->
                 // Exactly what pressing the send button used to do, with the mode chosen here
                 // rather than left over from last time.
@@ -1407,8 +1443,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Launched from the share sheet? Preselect what was shared and start looking for the peer.
-        // Skipped on a recreate (rotation), where the files are already in the ViewModel.
-        if (savedInstanceState == null && handleShareIntent(intent)) {
+        // Skipped on a recreate (rotation), where the files are already in the ViewModel, and when
+        // the app is reopened from Recents, which delivers the share it was started with again.
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents && handleShareIntent(intent)) {
             promptForSharedSelection()
         }
     }
