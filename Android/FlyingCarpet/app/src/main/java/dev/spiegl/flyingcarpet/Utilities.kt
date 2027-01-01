@@ -310,10 +310,11 @@ fun sanitizeRelativeFilename(filename: String): String {
 }
 
 fun TransferLane.makeParentDirectories(filename: String): DocumentFile? {
-    val childDirs = File(filename).parent?.split('/') ?: return null
+    val childDirs = File(filename).parent?.split('/')
+        ?.map { if (receiveDir.isPath) storableName(it) else it } ?: return null
     val cache = safCache ?: run {
         // No cache outside a receive transfer: the original findFile() walk.
-        var currentDir = DocumentFile.fromTreeUri(app, receiveDir)
+        var currentDir = directoryAt(app, receiveDir)
         for (dir in childDirs) {
             if (currentDir == null) {
                 throw Exception(str(R.string.main_err_parent_dirs))

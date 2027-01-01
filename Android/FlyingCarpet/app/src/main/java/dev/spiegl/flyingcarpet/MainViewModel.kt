@@ -211,6 +211,9 @@ class MainViewModel(private val application: Application) :
         Str.init(application)
     }
 
+    /** Fork: how far this start has come with asking for the access to all files. */
+    var startAccess = StartAccessRequest.Stage.UNASKED
+
     override val hasReceiveDir: Boolean get() = this::receiveDir.isInitialized
 
     override lateinit var mode: Mode

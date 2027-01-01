@@ -486,7 +486,7 @@ object DevicesSheet {
     /** The tree's own name, not the opaque SAF URI, which says nothing to anyone. */
     private fun directoryName(context: android.content.Context, uri: String): String = try {
         val parsed = android.net.Uri.parse(uri)
-        androidx.documentfile.provider.DocumentFile.fromTreeUri(context, parsed)?.name
+        directoryAt(context, parsed)?.name
             ?: parsed.lastPathSegment?.substringAfterLast(':')
             ?: uri
     } catch (e: Exception) {

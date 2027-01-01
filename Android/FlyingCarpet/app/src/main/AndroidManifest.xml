@@ -151,6 +151,15 @@
             android:exported="false"
             android:label="@string/uiSettingsTitle"
             android:theme="@style/Theme.FlyingCarpet.Settings" />
+        <!-- Fork: the app's own file dialog (FileDialogActivity.kt), over the screen that asks.
+             It lays itself out again when the phone is folded or turned, so that the open
+             directory, the marks and the search stay. -->
+        <activity
+            android:name="dev.spiegl.flyingcarpet.FileDialogActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density"
+            android:exported="false"
+            android:theme="@style/Theme.FlyingCarpet.Picker"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Fork: the sister-app state-export automation contract (v2). No android:permission —
              this is the UNAUTHENTICATED half of the surface, and deliberately so: everything here
              only writes where it was told to and reports what it did. The switch in AutomationAuth

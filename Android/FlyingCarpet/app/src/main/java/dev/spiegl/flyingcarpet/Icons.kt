@@ -21,6 +21,12 @@ object Icons {
         WIFI, BOLT, KEY, BATTERY, CAMERA, SEARCH, FILE, QR, FRAME, DIVIDER, LINK, BLUETOOTH, GLOBE,
         DIALOG, SHEET, MENU, WINDOW, LANES, WARNING, CABLE,
         GAUGE, HOURGLASS, STOPWATCH, COMPUTER,
+        // The file dialog (FileDialogActivity) and its search.
+        DIRECTORY_FULL, NEW_DIRECTORY, STORAGE, EYE_OFF, SEARCH_OFF, MARK_ALL, MARK_NONE, BOOK,
+        ORDER_NAME, ORDER_NEWEST, ORDER_SIZE, ORDER_KIND,
+        LOOK_COLUMNS, LOOK_LIST, LOOK_COMPACT, LOOK_TILES, LOOK_LARGE,
+        PICTURE, VIDEO, AUDIO, PACKAGE, ARCHIVE, PDF, FONT, DOCUMENT, OTHER,
+        LAYERS, CODE, YEAR, TAG, MORE, LESS,
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Float = 20f): Drawable {
@@ -198,6 +204,56 @@ object Icons {
                 }
                 // A warning triangle with its mark.
                 Icon.WARNING -> { c.poly(12f, 3.5f, 21f, 19.5f, 3f, 19.5f, close = true); c.l(12f, 9f, 12f, 14f); c.dot(12f, 16.8f, 1.1f) }
+                // ── The file dialog ──
+                Icon.DIRECTORY_FULL -> {
+                    path.reset(); path.moveTo(3.5f, 6f); path.lineTo(9.5f, 6f); path.lineTo(11.5f, 8.5f)
+                    path.lineTo(20.5f, 8.5f); path.lineTo(20.5f, 19f); path.lineTo(3.5f, 19f); path.close()
+                    c.drawPath(path, solid); c.drawPath(path, line)
+                }
+                Icon.NEW_DIRECTORY -> {
+                    c.poly(3.5f, 6f, 9.5f, 6f, 11.5f, 8.5f, 20.5f, 8.5f, 20.5f, 19f, 3.5f, 19f, close = true)
+                    c.l(12f, 11f, 12f, 16.5f); c.l(9.2f, 13.75f, 14.8f, 13.75f)
+                }
+                Icon.STORAGE -> { c.poly(7f, 3.5f, 17.5f, 3.5f, 17.5f, 20.5f, 6f, 20.5f, 6f, 7.5f, close = true); c.l(9.5f, 6.5f, 9.5f, 9f); c.l(12f, 6.5f, 12f, 9f); c.l(14.5f, 6.5f, 14.5f, 9f) }
+                Icon.EYE_OFF -> {
+                    path.reset(); path.moveTo(2.5f, 12f); path.quadTo(12f, 2.5f, 21.5f, 12f); path.quadTo(12f, 21.5f, 2.5f, 12f)
+                    c.drawPath(path, line); c.c(12f, 12f, 3f); c.l(4f, 4f, 20f, 20f)
+                }
+                Icon.SEARCH_OFF -> { c.c(10.5f, 10.5f, 6f); c.l(15f, 15f, 20.5f, 20.5f); c.l(8.3f, 8.3f, 12.7f, 12.7f); c.l(12.7f, 8.3f, 8.3f, 12.7f) }
+                Icon.MARK_ALL -> { c.poly(2.5f, 12.5f, 7f, 17f, 16f, 6.5f); c.poly(11.5f, 16f, 12.5f, 17f, 21.5f, 6.5f) }
+                Icon.MARK_NONE -> { c.poly(2.5f, 12.5f, 7f, 17f, 16f, 6.5f); c.l(15f, 13f, 20.5f, 18.5f); c.l(20.5f, 13f, 15f, 18.5f) }
+                // An open book: “How to search”.
+                Icon.BOOK -> { c.poly(12f, 7f, 9.5f, 5.5f, 3f, 5.5f, 3f, 18f, 9.5f, 18f, 12f, 19.5f, 14.5f, 18f, 21f, 18f, 21f, 5.5f, 14.5f, 5.5f, close = true); c.l(12f, 7f, 12f, 19.5f) }
+                // A over Z with a falling arrow.
+                Icon.ORDER_NAME -> { c.poly(3.5f, 10.5f, 6.8f, 3.5f, 10.1f, 10.5f); c.l(4.7f, 8.2f, 8.9f, 8.2f); c.poly(4f, 13.5f, 9.6f, 13.5f, 4f, 20.5f, 9.6f, 20.5f); c.l(16.5f, 4f, 16.5f, 20f); c.poly(13f, 16.5f, 16.5f, 20f, 20f, 16.5f) }
+                Icon.ORDER_NEWEST -> { c.c(12f, 12f, 8.5f); c.poly(12f, 7f, 12f, 12f, 15.5f, 14f) }
+                Icon.ORDER_SIZE -> { c.l(4f, 6f, 20f, 6f); c.l(4f, 11f, 15.5f, 11f); c.l(4f, 16f, 11f, 16f); c.l(4f, 20f, 7f, 20f) }
+                Icon.ORDER_KIND -> { c.poly(12f, 3f, 16.5f, 10.5f, 7.5f, 10.5f, close = true); c.r(3.5f, 13.5f, 10.5f, 20.5f, 1f); c.c(17f, 17f, 3.5f) }
+                Icon.LOOK_COLUMNS -> { c.r(3.5f, 4.5f, 10.8f, 19.5f, 1f); c.r(13.2f, 4.5f, 20.5f, 19.5f, 1f) }
+                Icon.LOOK_LIST -> { c.r(3.5f, 5f, 20.5f, 10.5f, 1f); c.r(3.5f, 13.5f, 20.5f, 19f, 1f) }
+                Icon.LOOK_COMPACT -> { c.l(4f, 5f, 20f, 5f); c.l(4f, 9.7f, 20f, 9.7f); c.l(4f, 14.3f, 20f, 14.3f); c.l(4f, 19f, 20f, 19f) }
+                Icon.LOOK_TILES -> for (x in 0..2) for (y in 0..2) c.r(3.5f + x * 6.2f, 3.5f + y * 6.2f, 8f + x * 6.2f, 8f + y * 6.2f, 0.8f)
+                Icon.LOOK_LARGE -> for (x in 0..1) for (y in 0..1) c.r(3.5f + x * 9.5f, 3.5f + y * 9.5f, 11f + x * 9.5f, 11f + y * 9.5f, 1f)
+                Icon.PICTURE -> { c.r(3.5f, 4.5f, 20.5f, 19.5f, 2f); c.poly(4.5f, 17f, 9f, 11.5f, 12.5f, 15.5f, 15f, 13f, 19.5f, 17f); c.dot(15.5f, 8.8f, 1.6f) }
+                Icon.VIDEO -> { c.r(3.5f, 5f, 20.5f, 19f, 2f); c.poly(10f, 9f, 15f, 12f, 10f, 15f, close = true) }
+                Icon.AUDIO -> { c.poly(9.5f, 17f, 9.5f, 5.5f, 18.5f, 3.5f, 18.5f, 15f); c.c(7f, 17.5f, 2.5f); c.c(16f, 15.5f, 2.5f) }
+                // An app package: a box with its lid.
+                Icon.PACKAGE -> { c.poly(12f, 3f, 20f, 7.5f, 20f, 16.5f, 12f, 21f, 4f, 16.5f, 4f, 7.5f, close = true); c.poly(4f, 7.5f, 12f, 12f, 20f, 7.5f); c.l(12f, 12f, 12f, 21f) }
+                Icon.ARCHIVE -> { c.r(3.5f, 4f, 20.5f, 9f, 1f); c.poly(5f, 9f, 5f, 20f, 19f, 20f, 19f, 9f); c.l(10f, 13f, 14f, 13f) }
+                Icon.PDF -> {
+                    c.poly(6f, 3.5f, 14f, 3.5f, 18.5f, 8f, 18.5f, 20.5f, 6f, 20.5f, close = true); c.poly(14f, 3.5f, 14f, 8f, 18.5f, 8f)
+                    c.poly(9.5f, 18f, 9.5f, 11.5f, 12f, 11.5f); c.arc(10f, 11.5f, 14.5f, 15f, -90f, 180f); c.l(12f, 15f, 9.5f, 15f)
+                }
+                Icon.FONT -> { c.poly(3.5f, 18.5f, 8.5f, 6f, 13.5f, 18.5f); c.l(5.5f, 14f, 11.5f, 14f); c.c(17f, 15.5f, 3f); c.l(20f, 12.5f, 20f, 18.5f) }
+                Icon.DOCUMENT -> { c.poly(6f, 3.5f, 14f, 3.5f, 18.5f, 8f, 18.5f, 20.5f, 6f, 20.5f, close = true); c.l(9f, 9f, 12f, 9f); c.l(9f, 12.7f, 15.5f, 12.7f); c.l(9f, 16.4f, 15.5f, 16.4f) }
+                Icon.OTHER -> { c.dot(5.5f, 12f, 1.8f); c.dot(12f, 12f, 1.8f); c.dot(18.5f, 12f, 1.8f) }
+                Icon.LAYERS -> { c.poly(12f, 4f, 20.5f, 9f, 12f, 14f, 3.5f, 9f, close = true); c.poly(3.5f, 14f, 12f, 19f, 20.5f, 14f) }
+                // Square brackets: a code of a name.
+                Icon.CODE -> { c.poly(8.5f, 4.5f, 4.5f, 4.5f, 4.5f, 19.5f, 8.5f, 19.5f); c.poly(15.5f, 4.5f, 19.5f, 4.5f, 19.5f, 19.5f, 15.5f, 19.5f); c.dot(12f, 12f, 1.8f) }
+                Icon.YEAR -> { c.r(4f, 5.5f, 20f, 20f, 2f); c.l(4f, 10f, 20f, 10f); c.l(8f, 3.5f, 8f, 7f); c.l(16f, 3.5f, 16f, 7f) }
+                Icon.TAG -> { c.poly(3.5f, 6.5f, 15f, 6.5f, 20.5f, 12f, 15f, 17.5f, 3.5f, 17.5f, close = true); c.dot(14.5f, 12f, 1.3f) }
+                Icon.MORE -> c.poly(6f, 9.5f, 12f, 15f, 18f, 9.5f)
+                Icon.LESS -> c.poly(6f, 14.5f, 12f, 9f, 18f, 14.5f)
             }
         }
     }

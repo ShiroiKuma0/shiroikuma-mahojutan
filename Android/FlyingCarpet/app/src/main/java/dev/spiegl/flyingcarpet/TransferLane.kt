@@ -8,6 +8,8 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.MutableLiveData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -278,7 +280,7 @@ fun readNBytes(n: Int, inputStream: InputStream): ByteArray {
 fun TransferLane.findNewFilename(destinationDir: DocumentFile, filename: String): String {
     // work with the base name: destinationDir is already the file's parent
     // directory, and a "(n) name" alternative must not contain separators
-    val base = filename.split("/").last()
+    val base = filename.split("/").last().let { if (destinationDir.uri.isPath) storableName(it) else it }
     val dirId = destinationDir.treeDocumentId()
     val cache = safCache
     // Answered from the cached directory listing: this loop used to cost one full
@@ -309,8 +311,23 @@ fun TransferLane.createPartFile(
     destinationDir: DocumentFile,
     finalName: String,
 ): Pair<DocumentFile, OutputStream> {
-    val part = destinationDir.createFile("*/*", "$finalName.part")
-        ?: throw Exception(str(R.string.main_err_part_create))
+    // Android's provider gives a second part of the same name a number; on a path two transfers
+    // at once would write into one file, so there the name is claimed by making the file. It is
+    // then used as it is: createFile() refuses a name that exists.
+    val dir = destinationDir.uri.path.takeIf { destinationDir.uri.isPath }
+    val part = if (dir != null) {
+        val claimed = firstFree("$finalName.part") { name ->
+            try {
+                File(dir, name).createNewFile()
+            } catch (e: IOException) {
+                throw Exception(str(R.string.main_err_part_create), e)
+            }
+        }
+        DocumentFile.fromFile(File(dir, claimed))
+    } else {
+        destinationDir.createFile("*/*", "$finalName.part")
+            ?: throw Exception(str(R.string.main_err_part_create))
+    }
     val stream = app.contentResolver.openOutputStream(part.uri)
         ?: throw Exception(str(R.string.main_err_part_open))
     return Pair(part, stream)
@@ -328,18 +345,24 @@ fun TransferLane.promotePartFile(
 ) {
     replacing?.let { uri ->
         try {
-            DocumentsContract.deleteDocument(
+            if (uri.isPath) File(uri.path!!).delete()
+            else DocumentsContract.deleteDocument(
                 app.contentResolver, uri
             )
         } catch (e: Exception) {
             Log.i("FlyingCarpet", "Could not delete the file being replaced: $e")
         }
     }
-    if (!part.renameTo(finalName)) {
-        throw Exception(str(R.string.main_err_rename_part, part.name, finalName))
+    // A rename on a path writes over what is there, where the provider would add a number:
+    // another transfer may have taken the name since it was found free.
+    val name = destinationDir.uri.path.takeIf { destinationDir.uri.isPath }?.let { dir ->
+        firstFree(finalName) { !File(dir, it).exists() }
+    } ?: finalName
+    if (!part.renameTo(name)) {
+        throw Exception(str(R.string.main_err_rename_part, part.name, name))
     }
     safCache?.note(
         destinationDir.treeDocumentId(),
-        SafDirectoryCache.Entry(part.treeDocumentId(), finalName, part.length(), false),
+        SafDirectoryCache.Entry(part.treeDocumentId(), name, part.length(), false),
     )
 }

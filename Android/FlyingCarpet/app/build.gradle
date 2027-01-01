@@ -77,6 +77,11 @@ android {
         }
     }
 
+    // Fork: a call the oldest supported Android does not have stops the release build; on an older
+    // phone it would be a crash (10.0.6+110, the file dialog on Android 12).
+    lint {
+        fatal.add('NewApi')
+    }
     buildTypes {
         release {
             minifyEnabled = false

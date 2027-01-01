@@ -28,7 +28,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import com.google.android.material.button.MaterialButton
@@ -59,7 +58,11 @@ import java.io.File
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var settings: Settings
-    private lateinit var fontPicker: ActivityResultLauncher<Array<String>>
+    // The file dialog, at each place of this page that asks for a file or a directory.
+    private lateinit var fontPicker: ActivityResultLauncher<FileAsk>
+    private lateinit var backupDirPicker: ActivityResultLauncher<FileAsk>
+    private lateinit var backupPicker: ActivityResultLauncher<FileAsk>
+    private lateinit var tagListPicker: ActivityResultLauncher<FileAsk>
     private var previewBaseColor: Int = Roles.ACCENT
 
     // The Export/Import panel while it is open, so onResume can re-render it (it may have sent
@@ -186,6 +189,12 @@ class SettingsActivity : AppCompatActivity() {
         list += PageSection("lanes", tr(Roles.S_LANES), Icons.Icon.LANES, SectionTint.FRAME) {
             addRoleSection(it, Roles.S_LANES, getString(R.string.ui_s_lanes_note))
         }
+        list += PageSection("files", tr(Roles.S_FILES), Icons.Icon.DIRECTORY, SectionTint.WORDS) {
+            addFilesSection(it)
+        }
+        list += PageSection("filters", tr(Roles.S_FILTERS), Icons.Icon.SLIDERS, SectionTint.CONTROLS) {
+            addFiltersSection(it)
+        }
         list += PageSection("icons", tr(Roles.S_ICONS), Icons.Icon.PALETTE, SectionTint.BASE) {
             addRoleSection(
                 it, Roles.S_ICONS,
@@ -217,8 +226,25 @@ class SettingsActivity : AppCompatActivity() {
         settings = Settings(this)
         // The page is yellow-on-black by default, so previews start from the page's label colour.
         previewBaseColor = Roles.color(this, "page.label.color")
-        fontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        fontPicker = registerForActivityResult(FileDialogContract()) { uris ->
+            val uri = uris.firstOrNull()
             if (uri != null) onFontPicked(uri) else pendingFontKey = null
+        }
+        backupDirPicker = registerForActivityResult(FileDialogContract()) { uris ->
+            pathOf(uris)?.let { path ->
+                Backup.setExportDir(this, path)
+                refreshExportSummary()
+                exportPanel?.refresh()
+            }
+        }
+        backupPicker = registerForActivityResult(FileDialogContract()) { uris ->
+            pathOf(uris)?.let { exportPanel?.runImport(File(it)) }
+        }
+        tagListPicker = registerForActivityResult(FileDialogContract()) { uris ->
+            pathOf(uris)?.let { path ->
+                SkTagStore.setPath(this, path)
+                repaint()
+            }
         }
 
         // What the theme paints before this runs is literal black; from here the roles decide.
@@ -486,6 +512,60 @@ class SettingsActivity : AppCompatActivity() {
         parent.addView(box)
     }
 
+    /** The file dialog: the access it lives on, the tag list its search reads, its colours. */
+    private fun addFilesSection(parent: LinearLayout) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val allowed = FileDialogFiles.allowed
+            parent.addView(
+                actionRow(
+                    getString(R.string.sk_files_access),
+                    rowSummary(
+                        getString(if (allowed) R.string.sk_files_access_on else R.string.sk_files_access_off),
+                        if (allowed) null else Roles.warning(this),
+                    ),
+                    icon = Icons.Icon.LOCK, role = IconRole.VIEW,
+                ) { openAllFilesAccess(this) },
+            )
+        }
+        val tagList = SkTagStore.path(this)
+        parent.addView(
+            actionRow(
+                getString(R.string.files_tag_list),
+                rowSummary(tagList.ifEmpty { getString(R.string.files_tag_list_none) }, null),
+                icon = Icons.Icon.TAG, role = IconRole.VIEW,
+            ) {
+                tagListPicker.launch(
+                    FileAsk(
+                        FileForm.OPEN, getString(R.string.files_for_tags),
+                        tagList.takeIf { it.isNotEmpty() }?.let { File(it).parent }, endings = setOf("org"),
+                    ),
+                )
+            },
+        )
+        if (tagList.isNotEmpty()) parent.addView(
+            actionRow(
+                getString(R.string.files_tag_list_clear),
+                rowSummary(getString(R.string.files_tag_list_clear_note), null),
+                opens = false, icon = Icons.Icon.CLOSE, role = IconRole.VIEW,
+            ) {
+                SkTagStore.setPath(this, "")
+                repaint()
+            },
+        )
+        addRoleSection(parent, Roles.S_FILES, getString(R.string.files_section_note))
+    }
+
+    /** The filters over what the search found: their colours, and the measures 白い熊 may set. */
+    private fun addFiltersSection(parent: LinearLayout) {
+        addRoleSection(parent, Roles.S_FILTERS, getString(R.string.files_filters_note))
+        val box = sectionBox()
+        for (m in SkFilterMeasure.entries) {
+            addSliderField(box, m.key, m.label, m.max, m.default.toFloat(), null, min = m.min)
+        }
+        addResetButton(box, SkFilterMeasure.entries.map { it.key }, getString(R.string.files_filters_reset))
+        parent.addView(box)
+    }
+
     /** The seven section-icon colours, as their own group inside the Icons section. */
     private fun addSectionIconGroup(parent: LinearLayout) {
         parent.addView(elementHeader(tr(Roles.S_SECTION_ICONS)))
@@ -513,6 +593,16 @@ class SettingsActivity : AppCompatActivity() {
                 settings.resetSectionOrder()
                 buildIndex()
                 buildSections()
+            },
+        )
+        parent.addView(
+            actionRow(
+                getString(R.string.files_reset_filter_order),
+                rowSummary(getString(R.string.files_reset_filter_order_note), null),
+                opens = false, icon = Icons.Icon.RESET, role = IconRole.VIEW,
+            ) {
+                SkFilterPrefs.resetOrder(this)
+                toast(getString(R.string.files_reset_filter_order_done))
             },
         )
         parent.addView(
@@ -848,7 +938,9 @@ class SettingsActivity : AppCompatActivity() {
         ) { which ->
             if (which >= values.size) {
                 pendingFontKey = key               // the new font should land on this surface
-                fontPicker.launch(arrayOf("*/*"))
+                fontPicker.launch(
+                    FileAsk(FileForm.OPEN, getString(R.string.files_for_font), endings = setOf("ttf", "otf", "ttc")),
+                )
             } else {
                 settings.setFamily("$key.family", values[which])
                 onPicked()
@@ -929,8 +1021,8 @@ class SettingsActivity : AppCompatActivity() {
     // A 0..max dp slider for border widths and corner radii. The track starts at 0, but the initial
     // position reflects the field's default (e.g. 1 dp border, 10 dp radius) until 白い熊 drags it.
     // Stored via setDim, so dragging to 0 stores an explicit 0 (no border) rather than reverting.
-    private fun addSliderField(parent: LinearLayout, key: String, label: String, max: Int, default: Float, onChanged: (() -> Unit)?) {
-        val current = (settings.sizeOrNull(key) ?: default).toInt().coerceIn(0, max)
+    private fun addSliderField(parent: LinearLayout, key: String, label: String, max: Int, default: Float, onChanged: (() -> Unit)?, min: Int = 0) {
+        val current = (settings.sizeOrNull(key) ?: default).toInt().coerceIn(min, max)
         val valueLabel = propertyLabel(getString(R.string.ui_s_dp_value, tr(label), current), Icons.Icon.SLIDERS)
         parent.addView(valueLabel)
         parent.addView(SeekBar(this).apply {
@@ -939,6 +1031,7 @@ class SettingsActivity : AppCompatActivity() {
             minimumHeight = 0
             setPadding(dp(10), dp(2), dp(14), dp(2))
             Theme.styleSeekBar(this, Theme.Surface.PAGE)
+            this.min = min
             this.max = max
             progress = current
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -958,6 +1051,12 @@ class SettingsActivity : AppCompatActivity() {
         override fun afterTextChanged(e: Editable?) = onText(e?.toString() ?: "")
         override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+    }
+
+    /** The path of what was chosen; null when nothing was, or when it has none (Android's picker). */
+    private fun pathOf(uris: List<Uri>): String? {
+        val uri = uris.firstOrNull() ?: return null
+        return FileDialogFiles.pathAt(uri).also { if (it == null) toast(getString(R.string.files_no_real_path)) }
     }
 
     // ── Custom font picking ──
@@ -1059,7 +1158,7 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.ui_s_export), summaryView, main = true,
                 icon = Icons.Icon.EXPORT, role = IconRole.SHARE,
             ) {
-                val panel = ExportImportPanel(this) { finish() }
+                val panel = ExportImportPanel(this, backupDirPicker::launch, backupPicker::launch) { finish() }
                 exportPanel = panel
                 panel.show(onDismiss = { exportPanel = null; refreshExportSummary() })
             },

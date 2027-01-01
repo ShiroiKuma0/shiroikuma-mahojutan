@@ -61,7 +61,7 @@ suspend fun TransferLane.receiveFile(lastFile: Boolean) {
     // detect if filename has folders in its path. if so, make them
     val destinationFolder = makeParentDirectories(saveAs)
         ?: safCache?.rootDocumentFile()
-        ?: DocumentFile.fromTreeUri(app, receiveDir)
+        ?: directoryAt(app, receiveDir)
         ?: throw Exception(str(R.string.main_err_receive_dir))
 
     // The name this file will end up under. Overwriting keeps the name of the document the user
@@ -303,7 +303,7 @@ private fun TransferLane.resolveExistingFile(filename: String): ExistingFile? {
         return ExistingFile(cache.documentUri(entry.documentId), entry.size)
     }
     // No cache outside a receive transfer: the original findFile() walk.
-    var target: DocumentFile? = DocumentFile.fromTreeUri(app, receiveDir)
+    var target: DocumentFile? = directoryAt(app, receiveDir)
         ?: throw Exception(str(R.string.main_err_read_dir, receiveDir))
     for (component in filename.split('/')) {
         target = target?.findFile(component) ?: return null

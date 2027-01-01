@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import java.io.File
 
 // One query per directory, in place of DocumentFile.findFile().
 //
@@ -20,6 +21,9 @@ import androidx.documentfile.provider.DocumentFile
 // display name, size and MIME type together. The result is held for the rest of the
 // transfer and updated in place as we create files, so a transfer into one directory costs
 // one query no matter how many files it carries.
+//
+// A receive directory that is a real path (`file:`, from the app's own file dialog) is answered
+// the same way; a document ID is then the absolute path.
 class SafDirectoryCache(private val context: Context, private val treeUri: Uri) {
 
     class Entry(
@@ -32,12 +36,18 @@ class SafDirectoryCache(private val context: Context, private val treeUri: Uri) 
     // directory document ID -> its children by display name
     private val directories = HashMap<String, MutableMap<String, Entry>>()
 
-    val rootDocumentId: String = DocumentsContract.getTreeDocumentId(treeUri)
+    val rootDocumentId: String =
+        if (treeUri.isPath) treeUri.path!! else DocumentsContract.getTreeDocumentId(treeUri)
 
     private fun children(dirDocumentId: String): MutableMap<String, Entry> =
         directories.getOrPut(dirDocumentId) { query(dirDocumentId) }
 
     private fun query(dirDocumentId: String): MutableMap<String, Entry> {
+        if (treeUri.isPath) {
+            return File(dirDocumentId).listFiles().orEmpty().associateTo(HashMap()) {
+                it.name to Entry(it.path, it.name, it.length(), it.isDirectory)
+            }
+        }
         val childrenUri =
             DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocumentId)
         val out = HashMap<String, Entry>()
@@ -65,7 +75,10 @@ class SafDirectoryCache(private val context: Context, private val treeUri: Uri) 
     fun child(dirDocumentId: String, name: String): Entry? = children(dirDocumentId)[name]
 
     fun hasChild(dirDocumentId: String, name: String): Boolean =
-        children(dirDocumentId).containsKey(name)
+        children(dirDocumentId).containsKey(name) ||
+            // On a path nobody renames for us: ask the disk too, which knows that "A.jpg" and
+            // "a.jpg" are one name there, and what another transfer has written meanwhile.
+            (treeUri.isPath && File(dirDocumentId, name).exists())
 
     // Resolves a "/"-separated relative path from the tree root. Returns null if any
     // component is missing, or if a non-final component isn't a directory.
@@ -90,7 +103,8 @@ class SafDirectoryCache(private val context: Context, private val treeUri: Uri) 
     }
 
     fun documentUri(documentId: String): Uri =
-        DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        if (treeUri.isPath) Uri.fromFile(File(documentId))
+        else DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
 
     private val documentFiles = HashMap<String, DocumentFile>()
 
@@ -101,7 +115,7 @@ class SafDirectoryCache(private val context: Context, private val treeUri: Uri) 
     // every call, which is the bulk of its cost.
     fun documentFile(documentId: String): DocumentFile? =
         documentFiles.getOrPut(documentId) {
-            DocumentFile.fromTreeUri(context, documentUri(documentId)) ?: return null
+            directoryAt(context, documentUri(documentId)) ?: return null
         }
 
     // The receive directory itself, for filenames that carry no folders of their own.
@@ -110,4 +124,5 @@ class SafDirectoryCache(private val context: Context, private val treeUri: Uri) 
 
 // The document ID of a DocumentFile obtained from this tree. Cheap — it parses the URI
 // rather than querying the provider.
-fun DocumentFile.treeDocumentId(): String = DocumentsContract.getDocumentId(uri)
+fun DocumentFile.treeDocumentId(): String =
+    if (uri.isPath) uri.path!! else DocumentsContract.getDocumentId(uri)

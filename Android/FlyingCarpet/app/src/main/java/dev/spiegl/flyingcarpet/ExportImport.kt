@@ -4,19 +4,12 @@ import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.text.InputType
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
@@ -47,6 +40,10 @@ import kotlinx.coroutines.withContext
  */
 class ExportImportPanel(
     private val activity: AppCompatActivity,
+    // The file dialog's answers come to the activity, which sets the directory and refreshes this
+    // panel, or hands the backup to runImport.
+    private val pickDirectory: (FileAsk) -> Unit,
+    private val pickBackup: (FileAsk) -> Unit,
     private val onChainClose: () -> Unit,
 ) {
 
@@ -115,7 +112,7 @@ class ExportImportPanel(
                 ForkDialog.label(activity, activity.getString(R.string.ui_e_needs_access), 13f, color = red),
             )
             content.addView(
-                ForkDialog.pill(activity, activity.getString(R.string.ui_e_grant), main = true) { requestAllFilesAccess() }.apply {
+                ForkDialog.pill(activity, activity.getString(R.string.ui_e_grant), main = true) { openAllFilesAccess(activity) }.apply {
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = dp(8) }
@@ -151,7 +148,7 @@ class ExportImportPanel(
                 setStroke(dp(2), if (path == null) red else frame)
                 cornerRadius = dp(10).toFloat()
             }
-            setOnClickListener { editDirectory(path) }
+            setOnClickListener { chooseDirectory() }
             addView(
                 ForkDialog.label(activity, activity.getString(R.string.ui_e_dir_link), 12f).apply {
                     Icons.lead(
@@ -273,26 +270,17 @@ class ExportImportPanel(
             ForkDialog.alert(activity, activity.getString(R.string.ui_e_import), activity.getString(R.string.ui_e_none_selected))
             return
         }
-        val backups = Backup.listBackups(activity)
-        if (backups.isEmpty()) {
-            ForkDialog.alert(activity, activity.getString(R.string.ui_e_import), activity.getString(R.string.ui_e_no_app_backup))
-            return
-        }
-        // A picker: every backup a full-width pill with the file icon, newest first.
-        ForkMenu.show(
-            activity,
-            activity.getString(R.string.ui_e_choose_backup),
-            backups.map { file ->
-                ForkMenu.Action(
-                    file.name, Icons.Icon.FILE, IconRole.SHARE,
-                    detail = Backup.humanSize(file.length()),
-                ) { runImport(file) }
-            },
-            cancelLabel = activity.getString(R.string.ui_s_cancel),
+        // Only this app's own backups can be taken: every app keeps its own in the same directory.
+        pickBackup(
+            FileAsk(
+                FileForm.OPEN, activity.getString(R.string.files_for_import), Backup.exportDir(activity),
+                endings = setOf("zip"), prefix = Backup.EXPORT_PREFIX,
+            ),
         )
     }
 
-    private fun runImport(file: File) {
+    /** The backup that [pickBackup] was asked for. */
+    fun runImport(file: File) {
         val cats = selected.toSet()
         CoroutineScope(Dispatchers.Main).launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -334,113 +322,20 @@ class ExportImportPanel(
 
     private fun ensureReady(): Boolean {
         if (!hasAllFilesAccess()) {
-            requestAllFilesAccess(); return false
+            openAllFilesAccess(activity); return false
         }
         if (Backup.exportDir(activity) == null) {
-            editDirectory(null); return false
+            chooseDirectory(); return false
         }
         return true
     }
 
-    /** Type a path, or browse for one. Same model as the sister apps: a real path, not a SAF tree. */
-    private fun editDirectory(current: String?) {
-        val content = ForkDialog.box(activity)
-        content.addView(ForkDialog.heading(activity, activity.getString(R.string.ui_e_backup_dir), sizeSp = 17f))
-        content.addView(
-            ForkDialog.label(
-                activity,
-                activity.getString(R.string.ui_e_backup_dir_note),
-                13f, color = dim,
-            ).apply { setPadding(0, dp(8), 0, dp(8)) },
+    /** A real path, not a tree of Android's picker: the automation receiver writes to the same one. */
+    private fun chooseDirectory() {
+        if (!hasAllFilesAccess()) openAllFilesAccess(activity)
+        else pickDirectory(
+            FileAsk(FileForm.DIRECTORY, activity.getString(R.string.files_for_backup), Backup.exportDir(activity)),
         )
-        // Coloured from the dialog's text-field roles when it joins the box (Theme.watch).
-        val input = EditText(activity).apply {
-            setText(current ?: "")
-            hint = "/storage/emulated/0/…"
-            setSingleLine()
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        content.addView(input)
-
-        val d = ForkDialog.wrap(activity, content, cancelable = true)
-        val row = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            clipChildren = false
-            setPadding(0, dp(16), 0, 0)
-        }
-        row.addView(
-            ForkDialog.pill(activity, activity.getString(R.string.ui_e_browse)) {
-                d.dismiss()
-                val start = current?.let { File(it) }?.takeIf { it.isDirectory }
-                    ?: Environment.getExternalStorageDirectory()
-                browse(start) { picked -> saveDirectory(picked.absolutePath) }
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = dp(10) }
-            },
-        )
-        row.addView(
-            ForkDialog.pill(activity, activity.getString(R.string.ui_e_save), main = true) {
-                d.dismiss()
-                saveDirectory(input.text.toString())
-            },
-        )
-        content.addView(row)
-        d.show()
-    }
-
-    private fun saveDirectory(path: String) {
-        if (path.isBlank()) return
-        Backup.setExportDir(activity, path)
-        rebuild()
-    }
-
-    private fun browse(dir: File, onPick: (File) -> Unit) {
-        if (!hasAllFilesAccess()) {
-            requestAllFilesAccess(); return
-        }
-        val subDirs = dir.listFiles { f -> f.isDirectory }?.sortedBy { it.name.lowercase() } ?: emptyList()
-        // The directory browser, as the theme's picker: one icon column, the two things that
-        // are not a subdirectory (take this one, go up) parted from the list by a line.
-        val rows = mutableListOf<ForkMenu.Entry>()
-        rows += ForkMenu.Action(activity.getString(R.string.ui_e_use_dir), Icons.Icon.CHECK, IconRole.CONNECT) { onPick(dir) }
-        dir.parentFile?.let { parent ->
-            rows += ForkMenu.Action(
-                activity.getString(R.string.ui_e_up_to, parent.name.ifBlank { "/" }), Icons.Icon.UP, IconRole.VIEW, opens = true,
-            ) { browse(parent, onPick) }
-        }
-        if (subDirs.isNotEmpty()) rows += ForkMenu.Divider
-        subDirs.forEach { sub ->
-            rows += ForkMenu.Action(sub.name, Icons.Icon.DIRECTORY, IconRole.VIEW, opens = true) {
-                browse(sub, onPick)
-            }
-        }
-        ForkMenu.show(activity, dir.absolutePath, rows, cancelLabel = activity.getString(R.string.ui_s_cancel))
-    }
-
-    private fun hasAllFilesAccess(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
-
-    private fun requestAllFilesAccess() {
-        try {
-            activity.startActivity(
-                Intent(
-                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.parse("package:${activity.packageName}"),
-                ),
-            )
-        } catch (e: Exception) {
-            try {
-                activity.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            } catch (e2: Exception) {
-                ForkDialog.alert(activity, activity.getString(R.string.ui_e_all_files), activity.getString(R.string.ui_e_all_files_unopened))
-            }
-        }
     }
 }
 

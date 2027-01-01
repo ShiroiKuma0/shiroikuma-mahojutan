@@ -96,11 +96,17 @@ object Roles {
     private val SECTION_WARNING = 0xFFFF0000.toInt()
     private val SECTION_FLASH = 0xFFFF3D7F.toInt()
 
+    // The kinds a search finds, beside colours named above: eight that can be told apart.
+    private val KIND_DIRECTORIES = 0xFFFFFFFF.toInt()
+    private val KIND_OTHER = 0xFF9E9E9E.toInt()
+
     // ── Section titles of the UI page that hold role rows. ──────────────────────────────────
     const val S_DIALOGS = "Dialogs"
     const val S_MENUS = "Menus"
     const val S_SHEETS = "Devices and sheets"
     const val S_LANES = "Transfer lanes"
+    const val S_FILES = "File dialog"
+    const val S_FILTERS = "Filters"
     const val S_ICONS = "Icons"
     const val S_SECTION_ICONS = "Section icons"
     const val S_WARNINGS = "Warnings"
@@ -204,6 +210,60 @@ object Roles {
             "quick.frame", S_LANES, "Transfer dialog: inner frames", I.FRAME,
             derived = { blend(color(it, "dialog.bg"), color(it, "dialog.frame"), 0.45f) },
         ),
+
+        // ── File dialog (FileDialogActivity) ──
+        Role("files.surround", S_FILES, "Surround", I.PALETTE, GROUND, inherits = "window.bg"),
+        Role("files.bg", S_FILES, "Panel · ground", I.PALETTE, GROUND, inherits = "dialog.bg"),
+        Role("files.frame", S_FILES, "Panel · frame", I.FRAME, inherits = "dialog.frame"),
+        Role("files.title", S_FILES, "Title of the dialog", I.TEXT, inherits = "dialog.title"),
+        Role("files.info", S_FILES, "Lines of explanation", I.INFO, DIM_GOLD, inherits = "dialog.note"),
+        Role("files.divider", S_FILES, "Dividers", I.DIVIDER, inherits = "dialog.divider"),
+        Role(
+            "files.box", S_FILES, "Boxes · frame", I.FRAME,
+            derived = { blend(color(it, "files.bg"), color(it, "files.frame"), 0.7f) },
+        ),
+        Role("files.text", S_FILES, "Names", I.TEXT, inherits = "dialog.text"),
+        Role(
+            "files.back", S_FILES, "Names · standing back", I.TEXT,
+            derived = { blend(color(it, "files.bg"), color(it, "files.text"), 0.55f) },
+        ),
+        Role("files.directory", S_FILES, "Icon · directory", I.DIRECTORY, SECTION_FRAME),
+        Role("files.open", S_FILES, "Icon · file", I.FILE, SECTION_WORDS),
+        Role("files.mark", S_FILES, "Mark", I.CHECK, inherits = "files.frame"),
+        Role("files.tool", S_FILES, "Tools", I.SLIDERS, inherits = "files.frame"),
+        Role(
+            "files.line", S_FILES, "Rows · line", I.DIVIDER,
+            derived = { blend(color(it, "files.bg"), color(it, "files.frame"), 0.3f) },
+        ),
+        Role("files.grip", S_FILES, "Scroll grip", I.SLIDERS, inherits = "files.frame"),
+        Role("files.storage", S_FILES, "Storage bar", I.STORAGE, inherits = "files.frame"),
+        Role("files.storage.low", S_FILES, "Storage bar · nearly full", I.STORAGE, DELETE, inherits = "warn.delete"),
+        Role("search.name", S_FILES, "Search · sign of names", I.SEARCH, SECTION_FLASH),
+        Role("search.tags", S_FILES, "Search · tags", I.TAG, SECTION_WORDS),
+        Role("search.regex", S_FILES, "Search · regular expressions", I.SEARCH, SECTION_REACH),
+        Role("search.how", S_FILES, "Search · “How to search”", I.BOOK, SECTION_FRAME),
+
+        // ── Filters (SkFilterHead, over what a search found) ──
+        Role("filter.base", S_FILTERS, "Fold button, “All”, “Clear”", I.MORE),
+        Role("filter.found", S_FILTERS, "Number found", I.TEXT),
+        Role("filter.total", S_FILTERS, "Number of all", I.TEXT, DIM_GOLD, inherits = "dialog.note"),
+        Role("filter.badge.bg", S_FILTERS, "Number on the fold button: ground", I.PALETTE),
+        Role("filter.badge.text", S_FILTERS, "Number on the fold button: text", I.TEXT, GROUND, inherits = "dialog.bg"),
+        Role("filter.panel.frame", S_FILTERS, "Unfolded part: frame", I.FRAME, inherits = "dialog.frame"),
+        Role("filter.panel.bg", S_FILTERS, "Unfolded part: ground", I.PALETTE, GROUND, inherits = "dialog.bg"),
+        Role("filter.help", S_FILTERS, "Help line", I.INFO, DIM_GOLD, inherits = "dialog.note"),
+        Role("filter.drop", S_FILTERS, "Mark where a carried chip may land", I.FRAME),
+        Role("found.kinds", S_FILTERS, "Kinds: heading and “All”", I.LAYERS, SECTION_FRAME),
+        Role("found.directories", S_FILTERS, "Directories", I.DIRECTORY, KIND_DIRECTORIES),
+        Role("found.pictures", S_FILTERS, "Pictures", I.PICTURE, SECTION_WORDS),
+        Role("found.videos", S_FILTERS, "Videos", I.VIDEO, SECTION_FLASH),
+        Role("found.audio", S_FILTERS, "Audio", I.AUDIO, SECTION_REACH),
+        Role("found.documents", S_FILTERS, "Documents", I.DOCUMENT),
+        Role("found.archives", S_FILTERS, "Archives", I.ARCHIVE, SWITCH_OFF),
+        Role("found.apps", S_FILTERS, "Apps", I.PACKAGE, DELETE),
+        Role("found.other", S_FILTERS, "Other files", I.OTHER, KIND_OTHER),
+        Role("found.codes", S_FILTERS, "Codes", I.CODE),
+        Role("found.years", S_FILTERS, "Years", I.YEAR, SECTION_REACH),
 
         // ── Icons: coloured by what the row does ──
         Role(IconRole.CONNECT.key, S_ICONS, "Connects, sends, receives", I.WIFI, CONNECT),

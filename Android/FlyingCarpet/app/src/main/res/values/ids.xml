@@ -6,4 +6,8 @@
     <!-- Fork: marks a stock control (text field, slider, tick box, switch) that Theme has
          already dressed from the colour roles, so the watcher does not dress it twice. -->
     <item name="themeStyled" type="id" />
+    <!-- Fork: what a view of the filter head is: a chip, a pinned one, a line (SkFilterHead). -->
+    <item name="sk_filter_tag_chip" type="id" />
+    <item name="sk_filter_tag_pin" type="id" />
+    <item name="sk_filter_tag_group" type="id" />
 </resources>

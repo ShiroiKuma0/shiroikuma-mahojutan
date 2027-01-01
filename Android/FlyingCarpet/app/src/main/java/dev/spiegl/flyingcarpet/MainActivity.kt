@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressTotalDetails: TextView
     private lateinit var totalProgressBar: ProgressBar
     private lateinit var bluetoothRequestPermissionLauncher: ActivityResultLauncher<Array<String>>
-    private lateinit var filePicker: ActivityResultLauncher<Array<String>>
+    private lateinit var filePicker: ActivityResultLauncher<FileAsk>
 
     companion object {
         /** Fork: the UI page's "Devices" row returns here rather than duplicating the sheet. */
@@ -98,15 +98,21 @@ class MainActivity : AppCompatActivity() {
     // Fork: whether the column being dragged actually changed place, which is what tells a
     // reorder apart from a hold-and-release meaning "open the menu".
     private var draggedColumnMoved = false
-    private lateinit var peerFolderPicker: ActivityResultLauncher<Uri?>
+    private lateinit var peerFolderPicker: ActivityResultLauncher<FileAsk>
     private lateinit var pairingScanLauncher: ActivityResultLauncher<ScanOptions>
-    private lateinit var folderPicker: ActivityResultLauncher<Uri?>
+    private lateinit var folderPicker: ActivityResultLauncher<FileAsk>
     private lateinit var localNetworkPermissionLauncher: ActivityResultLauncher<String>
     // true when the local network prompt was raised by the start button rather than at
     // launch, so only that case tells the user to press Start again
     private var localNetworkPromptedFromStart = false
     // one launch-time prompt per Activity, however many times onResume re-runs initializeBluetooth()
     private var askedForLocalNetworkAtLaunch = false
+    // Fork: the access to all files, asked for at the start (AllFilesAccess.kt) — only when the
+    // app was opened by hand, and only after the permission requests above have been answered.
+    private val startAccess = StartAccessRequest(this)
+    private var openedByHand = false
+    private var permissionInFlight = false
+    private var launchingPermission = false
     // Files arrived from the share sheet and have not been sent yet. While this is set the send
     // button confirms that selection instead of opening the picker over the top of it.
     private var sharedSelectionPending = false
@@ -148,8 +154,24 @@ class MainActivity : AppCompatActivity() {
     // which is upstream's default.
     private fun useBluetoothRemembered(): Boolean = settings.text(USE_BLUETOOTH_KEY) != "0"
 
-    private fun getFilePicker(): ActivityResultLauncher<Array<String>> {
-        return registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    // Fork: what the app's file dialog is asked for, at each place that asks (FileDialogActivity).
+    // Files and directories to send begin where the dialog was used last; the receive directory
+    // begins at the one that is set.
+    private fun askFiles() = FileAsk(FileForm.OPEN_SEVERAL, getString(R.string.files_for_send))
+
+    private fun askDirectoryToSend() = FileAsk(FileForm.DIRECTORY, getString(R.string.files_for_send_directory))
+
+    private fun askReceiveDir() = FileAsk(
+        FileForm.DIRECTORY, getString(R.string.files_for_receive), FileDialogFiles.pathAt(lastReceiveDir()),
+    )
+
+    private fun askPeerDir(peer: PairedPeer) = FileAsk(
+        FileForm.DIRECTORY, getString(R.string.files_for_peer, peer.displayName),
+        FileDialogFiles.pathAt(peer.receiveDir?.let(Uri::parse) ?: lastReceiveDir()),
+    )
+
+    private fun getFilePicker(): ActivityResultLauncher<FileAsk> {
+        return registerForActivityResult(FileDialogContract()) { uris ->
             // Fork: claimed up front, so an empty or unreadable selection cannot leave it set
             // for the next, unrelated, use of this picker.
             val peer = filePickerForPeer
@@ -165,7 +187,7 @@ class MainActivity : AppCompatActivity() {
                 return@registerForActivityResult
             }
             for (uri in uris) {
-                val file = DocumentFile.fromSingleUri(applicationContext, uri)
+                val file = fileAt(applicationContext, uri)
                 if (file == null) {
                     viewModel.outputText(getString(R.string.main_could_not_open_file))
                     viewModel.cleanUpTransfer()
@@ -481,9 +503,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Fork: from the launcher, Recents or our own notification, not a share and not the UI page. */
+    private fun isOpenedByHand(intent: Intent?): Boolean =
+        intent?.action == null || intent.action == Intent.ACTION_MAIN ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        openedByHand = isOpenedByHand(intent)
         if (intent.action == ACTION_OPEN_DEVICES) {
             intent.action = null
             window.decorView.post { openDevicesSheet() }
@@ -494,8 +522,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getFolderPicker(): ActivityResultLauncher<Uri?> {
-        return registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    private fun getFolderPicker(): ActivityResultLauncher<FileAsk> {
+        return registerForActivityResult(FileDialogContract()) { uris ->
+            val uri = uris.firstOrNull()
             // Fork: claimed up front, as the file picker claims its peers, so a cancelled
             // picker cannot leave a device armed for the next, unrelated, folder choice.
             val peer = folderPickerSendPeer
@@ -570,7 +599,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.files = mutableListOf()
         viewModel.fileStreams = mutableListOf()
         viewModel.filePaths = mutableListOf()
-        val dir = DocumentFile.fromTreeUri(applicationContext, uri) ?: run {
+        val dir = directoryAt(applicationContext, uri) ?: run {
             viewModel.outputText(getString(R.string.main_dir_unopenable))
             viewModel.cleanUpTransfer()
             return false
@@ -647,7 +676,43 @@ class MainActivity : AppCompatActivity() {
         if (askedForLocalNetworkAtLaunch || !needsLocalNetworkPermission()) return
         askedForLocalNetworkAtLaunch = true
         localNetworkPromptedFromStart = false
-        localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        launchAtStart { localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
+    }
+
+    /** Fork: one of the permission requests of the start; [requestAllFilesAccess] waits for its answer. */
+    private fun launchAtStart(launch: () -> Unit) {
+        permissionInFlight = true
+        launchingPermission = true
+        try {
+            launch()
+        } finally {
+            launchingPermission = false
+        }
+    }
+
+    /**
+     * An answer that arrives inside launch() is no answer: Android dropped the request because an
+     * earlier one is still open (after a rotation), and the answer to that one is still to come.
+     */
+    private fun permissionAnswered() {
+        if (!launchingPermission) permissionInFlight = false
+    }
+
+    /**
+     * Fork: asks for the access to all files, once per start by hand. Called as the last thing of
+     * every onResume(), which also follows each answered permission request, so only one dialog
+     * is ever up. A share, its sheet and a running transfer are left alone.
+     */
+    private fun requestAllFilesAccess() {
+        if (!openedByHand || permissionInFlight || sharedSelectionPending || viewModel.transferIsRunning) return
+        viewModel.startAccess = startAccess.check(viewModel.startAccess) {
+            viewModel.startAccess = StartAccessRequest.Stage.DONE
+        }
+    }
+
+    override fun onDestroy() {
+        startAccess.close()
+        super.onDestroy()
     }
 
     // Raise the prompt if local network access is still missing, and report whether the caller
@@ -666,6 +731,7 @@ class MainActivity : AppCompatActivity() {
     // hotspot. Granting here just tells the user to press Start again.
     private fun getLocalNetworkPermissionLauncher(): ActivityResultLauncher<String> {
         return registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
+            permissionAnswered()
             if (isGranted) {
                 // Granted at launch is the normal path and needs no announcement; only a
                 // grant raised from the start button interrupted something worth resuming.
@@ -739,14 +805,15 @@ class MainActivity : AppCompatActivity() {
      * app's own folder picker, whose result arms a receive transfer — this one only stores a
      * setting, and must not start anything.
      */
-    private fun getPeerFolderPicker(): ActivityResultLauncher<Uri?> =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    private fun getPeerFolderPicker(): ActivityResultLauncher<FileAsk> =
+        registerForActivityResult(FileDialogContract()) { uris ->
+            val uri = uris.firstOrNull()
             val peer = folderPickerForPeer
             folderPickerForPeer = null
             if (peer == null || uri == null) return@registerForActivityResult
             // Without a persistable grant the folder stops working at the next restart, and
-            // the failure would look like the setting not having been saved.
-            try {
+            // the failure would look like the setting not having been saved. A path needs none.
+            if (!uri.isPath) try {
                 contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
@@ -781,12 +848,12 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.main_devices_hint),
             onSend = { peer ->
                 filePickerForPeer = peer
-                filePicker.launch(arrayOf("*/*"))
+                filePicker.launch(askFiles())
             },
             onHotspot = { peer, sending -> pairedOverHotspot(peer, sending) },
             onPickDirectory = { peer ->
                 folderPickerForPeer = peer
-                peerFolderPicker.launch(lastReceiveDir())
+                peerFolderPicker.launch(askPeerDir(peer))
             },
         )
         // A dialog closing does not run onResume, so pairing or renaming inside the sheet
@@ -957,10 +1024,10 @@ class MainActivity : AppCompatActivity() {
     private fun pickForPeer(peer: PairedPeer, folder: Boolean) {
         if (folder) {
             folderPickerSendPeer = peer
-            folderPicker.launch(Uri.EMPTY)
+            folderPicker.launch(askDirectoryToSend())
         } else {
             filePickerForPeer = peer
-            filePicker.launch(arrayOf("*/*"))
+            filePicker.launch(askFiles())
         }
     }
 
@@ -1050,7 +1117,7 @@ class MainActivity : AppCompatActivity() {
             peer = peer,
             onPickDirectory = { target ->
                 folderPickerForPeer = target
-                peerFolderPicker.launch(lastReceiveDir())
+                peerFolderPicker.launch(askPeerDir(target))
             },
             onHotspot = { target, sending -> pairedOverHotspot(target, sending) },
             onChanged = { refreshDevicePills() },
@@ -1069,10 +1136,10 @@ class MainActivity : AppCompatActivity() {
             toggleUI(false)
             if (folder) {
                 folderPickerHotspotPeer = peer
-                folderPicker.launch(Uri.EMPTY)
+                folderPicker.launch(askDirectoryToSend())
             } else {
                 hotspotPeerForPicker = peer
-                filePicker.launch(arrayOf("*/*"))
+                filePicker.launch(askFiles())
             }
             return
         }
@@ -1202,6 +1269,8 @@ class MainActivity : AppCompatActivity() {
             if (checked) requestReachable() else stopReachable()
         }
         refreshReachableSwitch()
+        // Read before the line below takes the action off the intent.
+        openedByHand = isOpenedByHand(intent)
         // The UI page's "Devices" row comes back here rather than growing a second, lesser
         // copy of the sheet on that screen.
         if (intent?.action == ACTION_OPEN_DEVICES) {
@@ -1434,6 +1503,7 @@ class MainActivity : AppCompatActivity() {
                 pairedController.start()
             }
         }
+        requestAllFilesAccess()
     }
 
     // ── Fork: "Stay reachable" on the main page ────────────────────────────────────────────
@@ -1527,7 +1597,7 @@ class MainActivity : AppCompatActivity() {
     // Uri only survives a restart if we take a persistable grant for it, which the picker does not
     // do on its own.
     private fun rememberReceiveDir(uri: Uri) {
-        try {
+        if (!uri.isPath) try {
             contentResolver.takePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
@@ -1541,7 +1611,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun lastReceiveDir(): Uri? {
         val stored = settings.text("receive.lastDir")
-        return if (stored.isEmpty()) null else Uri.parse(stored)
+        // A path is of no use once the access to all files is taken back: ask again.
+        return if (stored.isEmpty()) null else Uri.parse(stored).takeUnless { it.isPath && !FileDialogFiles.allowed }
     }
 
     private fun refreshLastFolderButton() {
@@ -1550,7 +1621,7 @@ class MainActivity : AppCompatActivity() {
         val show = uri != null && receiving && findViewById<Button>(id.startButton).isVisible
         lastFolderButton.isVisible = show
         if (uri != null) {
-            val name = DocumentFile.fromTreeUri(applicationContext, uri)?.name
+            val name = directoryAt(applicationContext, uri)?.name
                 ?: uri.lastPathSegment ?: uri.toString()
             lastFolderButton.text = getString(R.string.receiveIn, name)
         }
@@ -1632,7 +1703,7 @@ class MainActivity : AppCompatActivity() {
                     // the files button. This button stays the way to choose a different one
                     // (白い熊, 2026-09-06).
                     sharedSelectionPending = false
-                    folderPicker.launch(Uri.EMPTY)
+                    folderPicker.launch(askDirectoryToSend())
                 } else if (sharedSelectionPending) {
                     // The files were chosen in the other app; this press is the confirmation, and
                     // the connection type is whatever has been selected in the meantime. Opening
@@ -1640,10 +1711,10 @@ class MainActivity : AppCompatActivity() {
                     sharedSelectionPending = false
                     beginTransferWithSelection()
                 } else {
-                    filePicker.launch(arrayOf("*/*"))
+                    filePicker.launch(askFiles())
                 }
             }
-            Mode.Receiving -> folderPicker.launch(Uri.EMPTY)
+            Mode.Receiving -> folderPicker.launch(askReceiveDir())
         }
 
     }
@@ -2096,6 +2167,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.bluetooth.bluetoothManager = bluetoothManager
 
         bluetoothRequestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results: Map<String, Boolean> ->
+            permissionAnswered()
             // An empty map means the request never reached the user: Android drops a
             // permission request raised while another is already in flight, and dispatches
             // the empty result synchronously, inside the launch() call. The loop below then
@@ -2198,7 +2270,7 @@ class MainActivity : AppCompatActivity() {
             viewModel.bluetooth.active = false
             setBluetoothSwitchChecked(false)
             applyConnectionModeUi()
-            bluetoothRequestPermissionLauncher.launch(permissionsToRequest())
+            launchAtStart { bluetoothRequestPermissionLauncher.launch(permissionsToRequest()) }
             return false
         }
         bluetoothPermissionsMissing = false
