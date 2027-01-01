@@ -13,6 +13,36 @@ From `10.0.6+096` on, a release's section reads `### 白い熊 <label>` with our
 `### Upstream Flying Carpet <versions>` with upstream's notes for what the release newly contains;
 the sections below keep the form they were written in.
 
+## 10.0.6+111 — 2027-01-01
+
+Built on upstream release 10.0.6, like `+108`. One build, an APK and a `.deb`; the `.deb` differs
+from `+108` only in its version. All changes are in the Android app.
+
+### 白い熊 魔法絨毯
+
+- **One file dialog of the app's own**, the one all sister apps share, in place of Android's picker
+  and of the app's own lists: for the files and the directory to send, the directory received files
+  are saved in, the receive directory of a paired device, a font file, the backup directory, and the
+  backup to import. Android's picker is still used where the access to all files is missing, and
+  always on Android 10.
+- **Five looks of the list** (columns, one column, compact, tiles, large tiles), four orders, hidden
+  files, and a menu of the storages and the directories used last. A path can also be typed.
+- **Search in the open directory and everything below it**: by name, by tags behind “ -- ”, or by a
+  regular expression, with the house filters over the results. The path of a tag list, an Org file,
+  is set on the UI page.
+- **A receive directory chosen in the new dialog is a real path.** A directory chosen earlier in
+  Android's picker keeps working.
+- **New on the UI page:** the sections “File dialog” and “Filters” with their colours and measures,
+  and “Reset filter order” under Maintenance.
+- **The backup directory is no longer typed into a field of its own**; the dialog's “Type a path” does it.
+- **The access to all files is asked for at the start.** Opened by hand without it, the app asks
+  at once, after Android's own permission requests: “Grant” opens the page with the switch, “Not
+  now” goes on with Android's picker until the next start. A share from another app is never
+  interrupted. The row on the UI page shows the present state; where a phone has no such page for a
+  single app, it opens the list of all apps.
+- **The release build stops at any call that the oldest supported Android does not have.** Builds
+  `+109` and `+110`, which were not released, crashed on Android 11 to 13 when the file dialog opened.
+
 ## 10.0.6+108 — 2026-12-30
 
 Built on upstream release 10.0.6, like `+107`. One build, an APK and a `.deb`; the `.deb` differs

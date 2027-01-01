@@ -28,7 +28,7 @@ Installs **side-by-side** with the official Flying Carpet (app id `shiroikuma.ma
 > which this fork makes the **default**, since hotspot mode takes both devices off their network for
 > the duration of the transfer.
 
-**📥 Latest release: [`10.0.6+108`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
+**📥 Latest release: [`10.0.6+111`](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases/latest)** — [all releases & downloads »](https://github.com/ShiroiKuma0/shiroikuma-mahojutan/releases)
 
 </div>
 
@@ -263,6 +263,19 @@ device is waiting for it.
 
 When the log has said enough, **the “Clear” pill on its top-right corner empties it** — on both
 apps, with the transcript file on the phone left whole.
+
+---
+
+## 🗂️ A file dialog of its own
+
+On Android, files to send, directories to receive into, fonts and backups are all chosen in one
+yellow-on-black dialog instead of the system's picker. The list comes in five looks, from columns to
+large tiles, and a menu holds the storages and the directories used last. **Search** covers the open
+directory and everything below it — by name, by the tags in a file name, or by a regular
+expression — and filters over the results narrow them by kind, code, year and tag.
+
+It needs Android's access to all files, which the app asks for when it is opened. Without it,
+everything still works through the system's picker.
 
 ---
 
